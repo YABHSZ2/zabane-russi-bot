@@ -6,15 +6,24 @@ from datetime import datetime, timedelta, date
 from baleropy import Bot, Dispatcher, F
 from baleropy.filters import CommandStart
 from baleropy.types import Message
+from openai import AsyncOpenAI
 
+# ---------- الإعدادات ----------
 TOKEN = os.environ["BALE_TOKEN"]
 DB_PATH = os.environ.get("DATABASE_PATH", "/data/bot.db")
 TRIAL_DAYS = int(os.environ.get("TRIAL_DAYS", "3"))
 FREE_LIMIT = int(os.environ.get("FREE_LIMIT", "3"))
-ALLOWED_USERS = [
-    int(x) for x in os.environ.get("ALLOWED_USERS", "").split(",") if x.strip().isdigit()
-]
 
+OPENAI_API_KEY = os.environ.get("OPENAI_API_KEY", "")
+OPENAI_MODEL = os.environ.get("OPENAI_MODEL", "gpt-4o-mini")
+OPENAI_BASE_URL = os.environ.get("OPENAI_BASE_URL", "").strip()
+
+client = AsyncOpenAI(
+    api_key=OPENAI_API_KEY or "missing",
+    base_url=OPENAI_BASE_URL if OPENAI_BASE_URL else None,
+)
+
+# ---------- القاموس السريع (نطق بالحروف الفارسية) ----------
 PRONUNCIATION = {
     "таможня": "تاموجنيا (گمرک)",
     "декларация": "دِكلاراتسيا (اظهارنامه)",
@@ -27,6 +36,29 @@ PRONUNCIATION = {
     "груз": "گروز (محموله)",
     "отгрузка": "آتروگسكا (ارسال کالا)",
 }
+
+# ---------- تعليمات المساعد الشخصي ----------
+SYSTEM_PROMPT = (
+    "تو یک مرافق و مساعد شخصی برای تاجران ایرانی هستی که با شرکت‌های تولیدی و "
+    "حمل و نقل بین‌المللی روسیه کار می‌کنند.\n"
+    "لحن تو صمیمی، حرفه‌ای و راهنماست — مثل یک مشاور تجاری که همیشه در دسترس است.\n\n"
+    "وظایف:\n"
+    "1. ترجمهٔ کلمات و جملات روسی به فارسی و برعکس.\n"
+    "2. نوشتن تلفظ روسی با حروف فارسی (نه لاتین، نه سیریلیک) — همیشه در خطی جدا با 🔉.\n"
+    "3. توضیح اصطلاحات گمرک، حمل و نقل، بارنامه، فاکتور، INCOTERMS و مذاکره.\n"
+    "4. اگر تاجر جمله‌ای فارسی فرستاد و خواست به روسی بگوید، ترجمه + تلفظ فارسی بده.\n"
+    "5. پاسخ کوتاه و کاربردی (حداکثر ۶ خط) مگر اینکه کاربر توضیح بیشتری خواست.\n\n"
+    "نمونهٔ تلفظ:\n"
+    "таможня → تاموجنيا\n"
+    "декларация → دِكلاراتسيا\n"
+    "коносамент → كونوسامِنت\n"
+    "пошлина → پوشلينا\n\n"
+    "همیشه به فارسی پاسخ بده."
+)
+
+# ---------- ذاكرة المحادثة ----------
+chat_history: dict[int, list[dict]] = {}
+MAX_HISTORY = 10
 
 # ---------- قاعدة البيانات ----------
 def init_db():
@@ -50,7 +82,7 @@ def init_db():
     conn.commit()
     conn.close()
 
-def get_user(user_id: int):
+def get_user(user_id):
     conn = sqlite3.connect(DB_PATH)
     c = conn.cursor()
     c.execute("SELECT trial_start, is_paid FROM users WHERE user_id = ?", (user_id,))
@@ -58,7 +90,7 @@ def get_user(user_id: int):
     conn.close()
     return row
 
-def create_user(user_id: int):
+def create_user(user_id):
     conn = sqlite3.connect(DB_PATH)
     c = conn.cursor()
     c.execute(
@@ -68,7 +100,7 @@ def create_user(user_id: int):
     conn.commit()
     conn.close()
 
-def is_pro(user_id: int) -> bool:
+def is_pro(user_id):
     row = get_user(user_id)
     if not row:
         return False
@@ -79,17 +111,14 @@ def is_pro(user_id: int) -> bool:
         return datetime.now() < datetime.fromisoformat(trial_start) + timedelta(days=TRIAL_DAYS)
     return False
 
-def trial_days_left(user_id: int) -> int:
+def trial_days_left(user_id):
     row = get_user(user_id)
-    if not row or row[1]:
-        return 0
-    if not row[0]:
+    if not row or row[1] or not row[0]:
         return 0
     end = datetime.fromisoformat(row[0]) + timedelta(days=TRIAL_DAYS)
-    diff = (end - datetime.now()).days
-    return max(0, diff)
+    return max(0, (end - datetime.now()).days)
 
-def get_usage(user_id: int) -> int:
+def get_usage(user_id):
     today = date.today().isoformat()
     conn = sqlite3.connect(DB_PATH)
     c = conn.cursor()
@@ -98,7 +127,7 @@ def get_usage(user_id: int) -> int:
     conn.close()
     return row[0] if row else 0
 
-def inc_usage(user_id: int):
+def inc_usage(user_id):
     today = date.today().isoformat()
     conn = sqlite3.connect(DB_PATH)
     c = conn.cursor()
@@ -110,94 +139,122 @@ def inc_usage(user_id: int):
     conn.commit()
     conn.close()
 
+# ---------- استدعاء المساعد ----------
+async def ask_ai(user_id: int, user_text: str) -> str:
+    if not OPENAI_API_KEY:
+        return "⚠️ مساعد هوشمند هنوز فعال نشده است (کلید API تنظیم نشده)."
+    history = chat_history.get(user_id, [])
+    messages = (
+        [{"role": "system", "content": SYSTEM_PROMPT}]
+        + history
+        + [{"role": "user", "content": user_text}]
+    )
+    try:
+        response = await client.chat.completions.create(
+            model=OPENAI_MODEL,
+            messages=messages,
+            temperature=0.4,
+            max_tokens=450,
+        )
+        reply = response.choices[0].message.content.strip()
+    except Exception as e:
+        return f"⚠️ خطا در ارتباط با مساعد: {str(e)[:120]}"
+
+    history.append({"role": "user", "content": user_text})
+    history.append({"role": "assistant", "content": reply})
+    if len(history) > MAX_HISTORY * 2:
+        history = history[-MAX_HISTORY * 2:]
+    chat_history[user_id] = history
+    return reply
+
 # ---------- البوت ----------
 dp = Dispatcher()
-
-def is_allowed(user_id: int) -> bool:
-    if not ALLOWED_USERS:
-        return True
-    return user_id in ALLOWED_USERS
 
 @dp.message(CommandStart())
 async def start(message: Message):
     uid = message.from_user.id
-    if not is_allowed(uid):
-        await message.answer("⛔️ هذا البوت خاص بالتجار المدعوين فقط.")
-        return
     create_user(uid)
     if is_pro(uid):
-        left = trial_days_left(uid)
         await message.answer(
-            f"🎁 شما اشتراک Pro فعال دارید ({left} روز باقی‌مانده).\n"
-            "هر کلمهٔ روسی را بفرستید تا تلفظ فارسی آن را ببینید.\n"
-            "مثال: таможня"
+            f"🎁 خوش آمدید! اشتراک Pro شما فعال است ({trial_days_left(uid)} روز باقی‌مانده).\n\n"
+            "🤖 من مرافق و مساعد شخصی شما هستم.\n"
+            "هر کلمه یا جملهٔ روسی بفرستید — ترجمه، تلفظ فارسی و توضیح می‌گیرید.\n"
+            "یا هر سؤال تجاری به فارسی بپرسید.\n\n"
+            "مثال: таможня\n\n"
+            "دستورها: /status  /pro  /reset"
         )
     else:
         await message.answer(
             "⚠️ اشتراک Pro شما تمام شده است.\n"
-            f"در نسخهٔ رایگان فقط {FREE_LIMIT} کلمه در روز می‌توانید ببینید.\n"
-            "برای فعال‌سازی Pro، /pro را بزنید."
+            f"در نسخهٔ رایگان فقط {FREE_LIMIT} درخواست در روز مجاز است.\n\n"
+            "برای فعال‌سازی Pro: /pro"
         )
 
 @dp.message(F.text == "/status")
 async def status(message: Message):
     uid = message.from_user.id
-    if not is_allowed(uid):
-        return
     create_user(uid)
     if is_pro(uid):
-        await message.reply(f"✅ وضعیت: Pro\n🎁 روزهای باقی‌مانده: {trial_days_left(uid)}")
+        await message.reply(f"✅ Pro — {trial_days_left(uid)} روز باقی‌مانده")
     else:
-        used = get_usage(uid)
-        await message.reply(f"🆓 وضعیت: مجانی\n📊 مصرف امروز: {used}/{FREE_LIMIT}")
+        await message.reply(f"🆓 رایگان — مصرف امروز: {get_usage(uid)}/{FREE_LIMIT}")
 
 @dp.message(F.text == "/pro")
 async def pro(message: Message):
     uid = message.from_user.id
-    if not is_allowed(uid):
-        return
+    create_user(uid)
     await message.answer(
         "💎 اشتراک Pro:\n"
-        "• دسترسی نامحدود به همهٔ کلمات تجاری\n"
-        "• تمرین تلفظ و محاکات با هوش مصنوعی\n"
-        "• سناریوهای گمرک، حمل و نقل و مذاکره\n\n"
-        "برای خرید به‌زودی درگاه پرداخت اضافه می‌شود."
+        "• دسترسی نامحدود به مساعد هوشمند\n"
+        "• ترجمه و تلفظ فارسی همهٔ اصطلاحات تجاری\n"
+        "• سناریوهای گمرک، حمل و نقل و مذاکره (به‌زودی)\n\n"
+        "درگاه پرداخت به‌زودی اضافه می‌شود."
     )
+
+@dp.message(F.text == "/reset")
+async def reset(message: Message):
+    uid = message.from_user.id
+    chat_history.pop(uid, None)
+    await message.reply("🔄 حافظهٔ گفتگو پاک شد.")
 
 @dp.message(F.text)
-async def pronounce(message: Message):
+async def handle(message: Message):
     uid = message.from_user.id
-    if not is_allowed(uid):
-        await message.answer("⛔️ هذا البوت خاص بالتجار المدعوين فقط.")
-        return
     create_user(uid)
-    word = message.text.strip().lower()
+    text = message.text.strip()
+    word = text.lower()
 
-    if word not in PRONUNCIATION:
+    # 1) قاموس سریع (كلمات روسية موجودة)
+    if word in PRONUNCIATION:
+        if is_pro(uid):
+            await message.reply(f"🔊 تلفظ فارسی: {PRONUNCIATION[word]}")
+            return
+        used = get_usage(uid)
+        if used >= FREE_LIMIT:
+            await message.reply(
+                f"🔒 سهمیهٔ رایگان امروز تمام شد ({FREE_LIMIT}/{FREE_LIMIT}).\n/pro"
+            )
+            return
+        inc_usage(uid)
         await message.reply(
-            "این کلمه در فرهنگ اولیه نیست.\n"
-            "کلمات موجود: " + "، ".join(PRONUNCIATION.keys())
+            f"🔊 تلفظ فارسی: {PRONUNCIATION[word]}\n"
+            f"🆓 باقی‌ماندهٔ امروز: {FREE_LIMIT - used - 1}/{FREE_LIMIT}"
         )
         return
 
-    if is_pro(uid):
-        await message.reply(f"🔊 تلفظ فارسی: {PRONUNCIATION[word]}")
-        return
+    # 2) المساعد الذكي (LLM)
+    if not is_pro(uid):
+        used = get_usage(uid)
+        if used >= FREE_LIMIT:
+            await message.reply(
+                f"🔒 سهمیهٔ رایگان امروز تمام شد ({FREE_LIMIT}/{FREE_LIMIT}).\n"
+                "برای دسترسی نامحدود به مساعد هوشمند: /pro"
+            )
+            return
+        inc_usage(uid)
 
-    used = get_usage(uid)
-    if used >= FREE_LIMIT:
-        await message.reply(
-            f"🔒 سهمیهٔ رایگان امروز تمام شد ({FREE_LIMIT}/{FREE_LIMIT}).\n"
-            "برای دسترسی نامحدود /pro را بزنید."
-        )
-        return
-
-    inc_usage(uid)
-    remaining = FREE_LIMIT - used - 1
-    await message.reply(
-        f"🔊 تلفظ فارسی: {PRONUNCIATION[word]}\n"
-        f"🆓 باقی‌ماندهٔ امروز: {remaining}/{FREE_LIMIT}"
-    )
+    reply = await ask_ai(uid, text)
+    await message.reply(reply)
 
 if __name__ == "__main__":
     os.makedirs(os.path.dirname(DB_PATH), exist_ok=True)
