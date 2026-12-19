@@ -36,7 +36,7 @@ ASR_ENABLED = os.environ.get("ASR_ENABLED", "true").lower() == "true"
 
 bot = Bot(TOKEN)
 
-# ====================== LLM متعدد المزوّدين (Failover) ======================
+# ====================== LLM متعدد المزوّدين ======================
 LLM_PROVIDERS = []
 
 def build_llm_providers():
@@ -193,7 +193,7 @@ LESSONS_DATA = {
         ],
     },
     "incoterms": {
-        "name": "📜 اینکوترمز (Incoterms)",
+        "name": "📜 اینکوترمز",
         "cards": [
             ("EXW", "اِکس وُرکس", "تحویل در محل کارخانه", "EXW — покупатель забирает товар с завода.", "EXW — خریدار کالا را از کارخانه تحویل می‌گیرد."),
             ("FCA", "اِف سی اِی", "تحویل به حمل‌کننده", "FCA — продавец передаёт товар перевозчику.", "FCA — فروشنده کالا را به حمل‌کننده تحویل می‌دهد."),
@@ -230,6 +230,8 @@ SYSTEM_PROMPT = (
     "تو یک مرافق و مساعد شخصی برای تاجران ایرانی هستی که با شرکت‌های تولیدی و "
     "حمل و نقل بین‌المللی روسیه کار می‌کنند.\n"
     "لحن تو صمیمی، حرفه‌ای و راهنماست.\n"
+    "قانون مطلق: پاسخ تو باید ۱۰۰٪ به زبان فارسی خالص باشد. "
+    "هرگز از کلمات، حروف یا ساختارهای عربی استفاده نکن.\n"
     "وظایف:\n"
     "1. ترجمهٔ کلمات و جملات روسی به فارسی و برعکس.\n"
     "2. نوشتن تلفظ روسی با حروف فارسی — در خطی جدا با 🔊.\n"
@@ -238,22 +240,22 @@ SYSTEM_PROMPT = (
     "همیشه به فارسی پاسخ بده."
 )
 
-# ====================== سيناريوهات محاكاة الأدوار ======================
+# ====================== سيناريوهات محاكاة الأدوار (أسماء فارسية) ======================
 ROLE_SCENARIOS = {
     "1": {
-        "name": "🤝 عميل روسي — تفاوض على سعر",
+        "name": "🤝 مشتری روسی — چانه‌زنی روی قیمت",
         "opening": "Здравствуйте! Я готов обсудить заказ. Какую цену вы предлагаете?",
         "opening_fa": "سلام! آماده‌ام سفارش را بررسی کنم. چه قیمتی پیشنهاد می‌دهید؟",
         "system": "You are a Russian business client negotiating. Speak ONLY Russian. 1-2 short sentences. Push back on price.",
     },
     "2": {
-        "name": "🛃 موظف جمارك — بازرسی کالا",
+        "name": "🛃 مأمور گمرک — بازرسی کالا",
         "opening": "Добрый день. Покажите документы на груз.",
         "opening_fa": "روز بخیر. مدارک محموله را نشان دهید.",
         "system": "You are a Russian customs officer. Formal. Speak ONLY Russian. Ask about HS code, invoice, weight.",
     },
     "3": {
-        "name": "🚢 شركة شحن — تأييد بارنامه",
+        "name": "🚢 شرکت حمل و نقل — تأیید بارنامه",
         "opening": "Здравствуйте! Подтвердите данные коносамента.",
         "opening_fa": "سلام! اطلاعات بارنامه را تأیید کنید.",
         "system": "You are a Russian shipping agent. Speak ONLY Russian. Ask about container, weight, port, ETA.",
@@ -290,7 +292,6 @@ def init_db():
         fsrs_json TEXT,
         PRIMARY KEY (user_id, card_id)
     )""")
-    # ترقية الجدول القديم: إضافة عمود fsrs_json إن لم يكن موجودًا
     c.execute("PRAGMA table_info(user_cards)")
     cols = [row[1] for row in c.fetchall()]
     if "fsrs_json" not in cols:
@@ -347,7 +348,6 @@ def get_due_cards(user_id, limit=10):
     return rows
 
 def srs_update(user_id, card_id, quality):
-    """تحديث البطاقة باستخدام FSRS (مع الاحتفاظ بالتوافق مع الأعمدة القديمة)."""
     conn = sqlite3.connect(DB_PATH)
     c = conn.cursor()
     c.execute("SELECT fsrs_json FROM user_cards WHERE user_id=? AND card_id=?", (user_id, card_id))
@@ -578,9 +578,8 @@ async def broadcast_update():
         except Exception:
             pass
 
-# ====================== TTS (Edge TTS) ======================
+# ====================== TTS ======================
 async def tts_to_file(text, voice="ru-RU-SvetlanaNeural", rate="+0%"):
-    """توليد ملف صوتي مؤقت. يعيد المسار أو None."""
     if not TTS_ENABLED:
         return None
     try:
@@ -612,9 +611,8 @@ async def send_voice_message(message, text, voice="ru-RU-SvetlanaNeural"):
         except Exception:
             pass
 
-# ====================== ASR (Groq Whisper) ======================
+# ====================== ASR ======================
 async def transcribe_voice(voice, language="ru"):
-    """تحويل الرسالة الصوتية إلى نص. يعيد النص أو None."""
     if not ASR_ENABLED or not groq_client:
         return None
     tmp = tempfile.NamedTemporaryFile(delete=False, suffix=".ogg")
@@ -642,7 +640,7 @@ async def transcribe_voice(voice, language="ru"):
         except Exception:
             pass
 
-# ====================== استدعاء المساعد (Failover) ======================
+# ====================== استدعاء المساعد ======================
 async def ask_ai(user_id, user_text):
     if not LLM_PROVIDERS:
         return "⚠️ هیچ ارائه‌دهنده‌ای تنظیم نشده است."
@@ -712,7 +710,7 @@ async def role_turn(uid, text, message):
 async def role_feedback(session):
     sc = ROLE_SCENARIOS[session["scenario"]]
     transcript = "\n".join([f"- {m}" for m in session["user_msgs"]])
-    prompt = f"مدرس زبان روسی هستید. پاسخ‌های کارآموز در «{sc['name']}»:\n\n{transcript}\n\nبازخورد کوتاه (۶ خط) به فارسی:\n✅ نقاط قوت\n⚠️ اشتباهات\n💡 پیشنهاد"
+    prompt = f"مدرس زبان روسی هستید. پاسخ‌های کارآموز در «{sc['name']}»:\n\n{transcript}\n\nبازخورد کوتاه (۶ خط) به فارسی خالص بنویسید:\n✅ نقاط قوت\n⚠️ اشتباهات\n💡 پیشنهاد"
     for prov in LLM_PROVIDERS:
         try:
             response = await prov["client"].chat.completions.create(
@@ -766,8 +764,6 @@ async def show_card(send_func, uid, card_row, session):
         [InlineKeyboardButton(text="🔊 نطق", callback_data=f"tts:{card_id}")],
     ])
     await send_func(text, reply_markup=kb)
-    # إرسال صوت الكلمة تلقائيًا
-    await send_voice_message(send_func.__self__ if hasattr(send_func, "__self__") else None, russian) if False else None
 
 async def start_quiz(callback, uid, session):
     questions = make_quiz(session["category"], 3)
@@ -824,7 +820,8 @@ async def placement_generate_question(step, previous_answers):
     prev = "\n".join([f"Q{i+1}: {a}" for i, a in enumerate(previous_answers)]) or "none"
     prompt = (
         f"You are a Russian language placement test designer. "
-        f"Generate ONE question in Persian for level {level} that requires the user to answer in Russian. "
+        f"Generate ONE question in Persian (using ONLY Persian words, no Arabic) for level {level} "
+        f"that requires the user to answer in Russian. "
         f"Previous answers: {prev}. "
         f"Return ONLY the question text, nothing else."
     )
@@ -836,12 +833,12 @@ async def placement_generate_question(step, previous_answers):
             return resp.choices[0].message.content.strip()
         except Exception:
             continue
-    return "Как вас зовут?" if step == 0 else "Что вы продаёте?"
+    return "اسم شما چیست؟" if step == 0 else "چه چیزی می‌فروشید؟"
 
 async def placement_evaluate(answers):
     prompt = (
         "You are a Russian language examiner. Based on the following answers, "
-        "estimate the CEFR level (A1, A2, B1, B2) and give a short Persian explanation (3 lines).\n\n"
+        "estimate the CEFR level (A1, A2, B1, B2) and give a short Persian (no Arabic words) explanation (3 lines).\n\n"
         + "\n".join([f"{i+1}. {a}" for i, a in enumerate(answers)])
         + "\n\nReturn: LEVEL: X\nEXPLANATION: ..."
     )
@@ -853,7 +850,7 @@ async def placement_evaluate(answers):
             return resp.choices[0].message.content.strip()
         except Exception:
             continue
-    return "LEVEL: A1\nEXPLANATION: تست کامل نشد."
+    return "LEVEL: A1\nEXPLANATION: آزمون کامل نشد."
 
 async def placement_start(uid, message):
     placement_sessions[uid] = {"step": 0, "questions": [], "answers": []}
@@ -981,7 +978,7 @@ async def help_btn(message: Message):
         "📚 دروس — ۸ دستهٔ تجاری با تلفظ فارسی و صوت\n"
         "🔁 مرور — مرور کارت‌ها با الگوریتم FSRS\n"
         "👤 مساعد — سؤال تجاری یا کلمهٔ روسی\n"
-        "🎭 نقش — مکالمه با عميل/گمرک/شرکت حمل\n"
+        "🎭 نقش — مکالمه با مشتری/گمرک/شرکت حمل\n"
         "📊 وضعیت — امتیاز و نشان‌ها\n"
         "🏆 مقام — جدول امتیازات\n"
         "📝 تعیین سطح — آزمون ۵ سؤالی\n"
@@ -1031,7 +1028,7 @@ async def pro_btn(message: Message):
         "• مساعد هوشمند نامحدود\n"
         "• ۸ دستهٔ درس تجاری + صوت\n"
         "• مرور FSRS + آزمون\n"
-        "• محاکات با عميل/گمرک/شرکت حمل\n"
+        "• مکالمه با مشتری/گمرک/شرکت حمل\n"
         "• تمرین تلفظ با هوش مصنوعی\n"
         "• آزمون تعیین سطح\n\n"
         "درگاه پرداخت به‌زودی."
@@ -1237,12 +1234,10 @@ async def handle_voice(message: Message):
             return
         inc_usage(uid)
 
-    # تمرین تلفظ
     if uid in pronunciation_sessions:
         await pronunciation_check(uid, message, message.voice)
         return
 
-    # مساعد صوتي: تحويل الصوت إلى نص ثم الرد
     text = await transcribe_voice(message.voice, language="ru")
     if not text:
         await message.reply("⚠️ نتوانستم صدا را بشنوم. دوباره تلاش کنید.")
