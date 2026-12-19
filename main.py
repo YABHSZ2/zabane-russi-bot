@@ -47,7 +47,7 @@ SYSTEM_PROMPT = (
     "لحن تو صمیمی، حرفه‌ای و راهنماست — مثل یک مشاور تجاری که همیشه در دسترس است.\n\n"
     "وظایف:\n"
     "1. ترجمهٔ کلمات و جملات روسی به فارسی و برعکس.\n"
-    "2. نوشتن تلفظ روسی با حروف فارسی (نه لاتین، نه سیریلیک) — همیشه در خطی جدا با 🔉.\n"
+    "2. نوشتن تلفظ روسی با حروف فارسی (نه لاتین، نه سیریلیک) — همیشه در خطی جدا با 🔊.\n"
     "3. توضیح اصطلاحات گمرک، حمل و نقل، بارنامه، فاکتور، INCOTERMS و مذاکره.\n"
     "4. اگر تاجر جمله‌ای فارسی فرستاد و خواست به روسی بگوید، ترجمه + تلفظ فارسی بده.\n"
     "5. پاسخ کوتاه و کاربردی (حداکثر ۶ خط) مگر اینکه کاربر توضیح بیشتری خواست.\n\n"
@@ -59,7 +59,47 @@ SYSTEM_PROMPT = (
     "همیشه به فارسی پاسخ بده."
 )
 
-# ---------- ذاكرة المحادثة ----------
+# ---------- سيناريوهات محاكاة الأدوار ----------
+ROLE_SCENARIOS = {
+    "1": {
+        "name": "🤝 عميل روسي — تفاوض على سعر",
+        "opening": "Здравствуйте! Я готов обсудить заказ. Какую цену вы предлагаете?",
+        "opening_fa": "سلام! آماده‌ام سفارش را بررسی کنم. چه قیمتی پیشنهاد می‌دهید؟",
+        "system": (
+            "You are a Russian business client negotiating with an Iranian trader. "
+            "You MUST speak ONLY Russian. Never translate, never explain, never break character. "
+            "Keep responses to 1-2 short sentences. "
+            "Be realistic: push back on price, ask about delivery time and quantity. "
+            "If the user writes in Persian or English, still reply in Russian as the client would."
+        ),
+    },
+    "2": {
+        "name": "🛃 موظف جمارك — بازرسی کالا",
+        "opening": "Добрый день. Покажите документы на груз.",
+        "opening_fa": "روز بخیر. مدارک محموله را نشان دهید.",
+        "system": (
+            "You are a Russian customs officer. Formal tone. "
+            "You MUST speak ONLY Russian. Never translate, never explain, never break character. "
+            "Ask about HS code, invoice, packaging, origin country, weight. "
+            "Keep responses to 1-2 short sentences."
+        ),
+    },
+    "3": {
+        "name": "🚢 شركة شحن — تأييد بارنامه",
+        "opening": "Здравствуйте! Подтвердите данные коносамента.",
+        "opening_fa": "سلام! اطلاعات بارنامه را تأیید کنید.",
+        "system": (
+            "You are a Russian shipping company agent. "
+            "You MUST speak ONLY Russian. Never translate, never explain, never break character. "
+            "Ask to confirm: container number, weight, destination port, ETA. "
+            "Use terms like коносамент, фрахт, контейнер, порт, доставка. "
+            "Keep responses to 1-2 short sentences."
+        ),
+    },
+}
+
+MAX_ROLE_TURNS = 15
+role_sessions: dict[int, dict] = {}
 chat_history: dict[int, list[dict]] = {}
 MAX_HISTORY = 10
 
@@ -180,7 +220,6 @@ def get_version_hash():
         return "unknown"
 
 async def broadcast_update(bot):
-    # --- تصفير اختياري لمرة واحدة عبر متغير البيئة RESET_VERSION ---
     if os.environ.get("RESET_VERSION", "").strip() and get_meta("reset_done") != "1":
         set_meta("version_counter", "0")
         set_meta("last_version", "")
@@ -246,6 +285,103 @@ async def ask_ai(user_id: int, user_text: str) -> str:
     chat_history[user_id] = history
     return reply
 
+# ---------- محاكاة الأدوار ----------
+async def role_command(uid: int, text: str, message: Message):
+    if not is_pro(uid):
+        await message.reply(
+            "🔒 این ویژگی فقط برای اشتراک Pro فعال است.\n"
+            "برای فعال‌سازی: /pro"
+        )
+        return
+
+    if uid in role_sessions:
+        await message.reply("⚠️ یک جلسهٔ فعال دارید. برای پایان: /end")
+        return
+
+    parts = text.split()
+    if len(parts) == 1:
+        out = "🎭 سناریوی تمرین را انتخاب کنید:\n\n"
+        for k, v in ROLE_SCENARIOS.items():
+            out += f"{k}. {v['name']}\n"
+        out += "\nمثال: /role 1"
+        await message.answer(out)
+        return
+
+    scenario_id = parts[1]
+    if scenario_id not in ROLE_SCENARIOS:
+        await message.reply("❌ سناریو نامعتبر. اعداد 1، 2 یا 3.")
+        return
+
+    sc = ROLE_SCENARIOS[scenario_id]
+    role_sessions[uid] = {
+        "scenario": scenario_id,
+        "history": [{"role": "assistant", "content": sc["opening"]}],
+        "turns": 0,
+        "user_msgs": [],
+    }
+    await message.answer(
+        f"🎭 {sc['name']}\n\n"
+        f"👤 {sc['opening_fa']}\n"
+        f"🇷🇺 {sc['opening']}\n\n"
+        "پاسخ خود را به روسی بنویسید.\n"
+        "برای پایان و دریافت بازخورد: /end"
+    )
+
+async def role_turn(uid: int, text: str, message: Message):
+    session = role_sessions[uid]
+    sc = ROLE_SCENARIOS[session["scenario"]]
+
+    if session["turns"] >= MAX_ROLE_TURNS:
+        await message.reply("⚠️ به حداکثر تعداد نوبت رسید. /end برای بازخورد.")
+        return
+
+    session["history"].append({"role": "user", "content": text})
+    session["user_msgs"].append(text)
+
+    messages = [{"role": "system", "content": sc["system"]}] + session["history"][-12:]
+    try:
+        response = await client.chat.completions.create(
+            model=OPENAI_MODEL,
+            messages=messages,
+            temperature=0.7,
+            max_tokens=200,
+        )
+        reply = response.choices[0].message.content.strip()
+    except Exception as e:
+        await message.reply(f"⚠️ خطا در ارتباط: {str(e)[:120]}")
+        return
+
+    session["history"].append({"role": "assistant", "content": reply})
+    session["turns"] += 1
+
+    await message.reply(
+        f"🇷🇺 {reply}\n"
+        f"─────\n"
+        f"نوبت {session['turns']}/{MAX_ROLE_TURNS} — /end برای بازخورد"
+    )
+
+async def role_feedback(session: dict) -> str:
+    sc = ROLE_SCENARIOS[session["scenario"]]
+    transcript = "\n".join([f"- {m}" for m in session["user_msgs"]])
+    prompt = (
+        f"شما مدرس زبان روسی هستید. کارآموز در سناریوی «{sc['name']}» "
+        f"پاسخ‌های زیر را به روسی داده است:\n\n{transcript}\n\n"
+        "بازخورد کوتاه و کاربردی به فارسی بدهید (حداکثر ۶ خط):\n"
+        "✅ نقاط قوت\n"
+        "⚠️ اشتباهات\n"
+        "💡 پیشنهاد بهبود"
+    )
+    try:
+        response = await client.chat.completions.create(
+            model=OPENAI_MODEL,
+            messages=[{"role": "user", "content": prompt}],
+            temperature=0.3,
+            max_tokens=400,
+        )
+        return "📊 بازخورد جلسه:\n\n" + response.choices[0].message.content.strip()
+    except Exception as e:
+        return f"⚠️ خطا در بازخورد: {str(e)[:120]}"
+
 # ---------- البوت ----------
 dp = Dispatcher()
 
@@ -272,10 +408,13 @@ async def start(message: Message):
 async def status(message: Message):
     uid = message.from_user.id
     create_user(uid)
+    line = ""
+    if uid in role_sessions:
+        line = "\n🎭 جلسهٔ نقش فعال — /end برای پایان"
     if is_pro(uid):
-        await message.reply(f"✅ Pro — {trial_days_left(uid)} روز باقی‌مانده")
+        await message.reply(f"✅ Pro — {trial_days_left(uid)} روز باقی‌مانده{line}")
     else:
-        await message.reply(f"🆓 رایگان — مصرف امروز: {get_usage(uid)}/{FREE_LIMIT}")
+        await message.reply(f"🆓 رایگان — مصرف امروز: {get_usage(uid)}/{FREE_LIMIT}{line}")
 
 @dp.message(F.text == "/pro")
 async def pro(message: Message):
@@ -285,7 +424,8 @@ async def pro(message: Message):
         "💎 اشتراک Pro:\n"
         "• دسترسی نامحدود به مساعد هوشمند\n"
         "• ترجمه و تلفظ فارسی همهٔ اصطلاحات تجاری\n"
-        "• سناریوهای گمرک، حمل و نقل و مذاکره (به‌زودی)\n\n"
+        "• محاکات با عميل روسي / موظف جمارك / شركت حمل و نقل\n"
+        "• بازخورد تربوی پس از هر جلسه\n\n"
         "درگاه پرداخت به‌زودی اضافه می‌شود."
     )
 
@@ -295,13 +435,38 @@ async def reset(message: Message):
     chat_history.pop(uid, None)
     await message.reply("🔄 حافظهٔ گفتگو پاک شد.")
 
+@dp.message(F.text == "/end")
+async def end_role(message: Message):
+    uid = message.from_user.id
+    if uid not in role_sessions:
+        await message.reply("⚠️ جلسهٔ فعالی ندارید. برای شروع: /role")
+        return
+    session = role_sessions.pop(uid)
+    if session["turns"] == 0:
+        await message.reply("جلسه بدون پاسخ پایان یافت.")
+        return
+    await message.reply("⏳ در حال تحلیل پاسخ‌های شما...")
+    feedback = await role_feedback(session)
+    await message.reply(feedback)
+
 @dp.message(F.text)
 async def handle(message: Message):
     uid = message.from_user.id
     create_user(uid)
     text = message.text.strip()
-    word = text.lower()
 
+    # /role command (بدون آرگومان یا با آرگومان)
+    if text == "/role" or text.startswith("/role "):
+        await role_command(uid, text, message)
+        return
+
+    # جلسهٔ نقش فعال → همهٔ پیام‌ها به نقش می‌روند
+    if uid in role_sessions:
+        await role_turn(uid, text, message)
+        return
+
+    # قاموس سريع
+    word = text.lower()
     if word in PRONUNCIATION:
         if is_pro(uid):
             await message.reply(f"🔊 تلفظ فارسی: {PRONUNCIATION[word]}")
@@ -319,6 +484,7 @@ async def handle(message: Message):
         )
         return
 
+    # المساعد الذكي
     if not is_pro(uid):
         used = get_usage(uid)
         if used >= FREE_LIMIT:
