@@ -1,2 +1,2 @@
-# requirements.txt
 baleropy>=0.3.6
+openai>=1.40.0
