@@ -14,12 +14,14 @@ DB_PATH = os.environ.get("DATABASE_PATH", "/data/bot.db")
 TRIAL_DAYS = int(os.environ.get("TRIAL_DAYS", "3"))
 FREE_LIMIT = int(os.environ.get("FREE_LIMIT", "3"))
 
-OPENAI_API_KEY = os.environ.get("OPENAI_API_KEY", "")
-OPENAI_MODEL = os.environ.get("OPENAI_MODEL", "gpt-4o-mini")
-OPENAI_BASE_URL = os.environ.get("OPENAI_BASE_URL", "").strip()
+GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "")
+OPENAI_MODEL = os.environ.get("OPENAI_MODEL", "gemini-3.5-flash")
+OPENAI_BASE_URL = os.environ.get(
+    "OPENAI_BASE_URL", "https://generativelanguage.googleapis.com/v1beta/openai/"
+).strip()
 
 client = AsyncOpenAI(
-    api_key=OPENAI_API_KEY or "missing",
+    api_key=GEMINI_API_KEY or "missing",
     base_url=OPENAI_BASE_URL if OPENAI_BASE_URL else None,
 )
 
@@ -141,8 +143,8 @@ def inc_usage(user_id):
 
 # ---------- استدعاء المساعد ----------
 async def ask_ai(user_id: int, user_text: str) -> str:
-    if not OPENAI_API_KEY:
-        return "⚠️ مساعد هوشمند هنوز فعال نشده است (کلید API تنظیم نشده)."
+    if not GEMINI_API_KEY:
+        return "⚠️ مساعد هوشمند هنوز فعال نشده است (کلید Gemini تنظیم نشده)."
     history = chat_history.get(user_id, [])
     messages = (
         [{"role": "system", "content": SYSTEM_PROMPT}]
@@ -158,7 +160,7 @@ async def ask_ai(user_id: int, user_text: str) -> str:
         )
         reply = response.choices[0].message.content.strip()
     except Exception as e:
-        return f"⚠️ خطا در ارتباط با مساعد: {str(e)[:120]}"
+        return f"⚠️ خطا در ارتباط با مساعد: {str(e)[:160]}"
 
     history.append({"role": "user", "content": user_text})
     history.append({"role": "assistant", "content": reply})
@@ -242,7 +244,7 @@ async def handle(message: Message):
         )
         return
 
-    # 2) المساعد الذكي (LLM)
+    # 2) المساعد الذكي (Gemini 3.5 Flash)
     if not is_pro(uid):
         used = get_usage(uid)
         if used >= FREE_LIMIT:
