@@ -1,9 +1,11 @@
 # main.py
 import os
+import json
 import asyncio
 import sqlite3
 import hashlib
 import random
+import tempfile
 from datetime import datetime, timedelta, date
 from baleropy import Bot, Dispatcher, F
 from baleropy.filters import CommandStart
@@ -13,25 +15,66 @@ from baleropy.types import (
     ReplyKeyboardMarkup, KeyboardButton
 )
 from openai import AsyncOpenAI
+from fsrs import Scheduler, Card as FSRSCard, Rating
 
-# ---------- الإعدادات ----------
+# ====================== الإعدادات ======================
 TOKEN = os.environ["BALE_TOKEN"]
 DB_PATH = os.environ.get("DATABASE_PATH", "/data/bot.db")
 TRIAL_DAYS = int(os.environ.get("TRIAL_DAYS", "3"))
 FREE_LIMIT = int(os.environ.get("FREE_LIMIT", "3"))
 
 GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "")
+GROQ_API_KEY = os.environ.get("GROQ_API_KEY", "")
+OPENROUTER_API_KEY = os.environ.get("OPENROUTER_API_KEY", "")
+DEEPSEEK_API_KEY = os.environ.get("DEEPSEEK_API_KEY", "")
 OPENAI_MODEL = os.environ.get("OPENAI_MODEL", "gemini-3.5-flash")
 OPENAI_BASE_URL = os.environ.get(
     "OPENAI_BASE_URL", "https://generativelanguage.googleapis.com/v1beta/openai/"
 ).strip()
+TTS_ENABLED = os.environ.get("TTS_ENABLED", "true").lower() == "true"
+ASR_ENABLED = os.environ.get("ASR_ENABLED", "true").lower() == "true"
 
-client = AsyncOpenAI(
-    api_key=GEMINI_API_KEY or "missing",
-    base_url=OPENAI_BASE_URL if OPENAI_BASE_URL else None,
+bot = Bot(TOKEN)
+
+# ====================== LLM متعدد المزوّدين (Failover) ======================
+LLM_PROVIDERS = []
+
+def build_llm_providers():
+    global LLM_PROVIDERS
+    LLM_PROVIDERS = []
+    if GEMINI_API_KEY:
+        LLM_PROVIDERS.append({
+            "name": "gemini",
+            "client": AsyncOpenAI(api_key=GEMINI_API_KEY, base_url=OPENAI_BASE_URL or None),
+            "model": OPENAI_MODEL,
+        })
+    if GROQ_API_KEY:
+        LLM_PROVIDERS.append({
+            "name": "groq",
+            "client": AsyncOpenAI(api_key=GROQ_API_KEY, base_url="https://api.groq.com/openai/v1"),
+            "model": "llama-3.3-70b-versatile",
+        })
+    if OPENROUTER_API_KEY:
+        LLM_PROVIDERS.append({
+            "name": "openrouter",
+            "client": AsyncOpenAI(api_key=OPENROUTER_API_KEY, base_url="https://openrouter.ai/api/v1"),
+            "model": os.environ.get("OPENROUTER_MODEL", "meta-llama/llama-3.3-70b-instruct:free"),
+        })
+    if DEEPSEEK_API_KEY:
+        LLM_PROVIDERS.append({
+            "name": "deepseek",
+            "client": AsyncOpenAI(api_key=DEEPSEEK_API_KEY, base_url="https://api.deepseek.com/v1"),
+            "model": "deepseek-chat",
+        })
+
+build_llm_providers()
+
+groq_client = (
+    AsyncOpenAI(api_key=GROQ_API_KEY, base_url="https://api.groq.com/openai/v1")
+    if GROQ_API_KEY else None
 )
 
-# ---------- القاموس السريع ----------
+# ====================== القاموس السريع ======================
 PRONUNCIATION = {
     "таможня": "تاموجنيا (گمرک)",
     "декларация": "دِكلاراتسيا (اظهارنامه)",
@@ -45,7 +88,7 @@ PRONUNCIATION = {
     "отгрузка": "آتروگسكا (ارسال کالا)",
 }
 
-# ---------- الدروس ----------
+# ====================== الدروس (8 فئات) ======================
 LESSONS_DATA = {
     "factory": {
         "name": "🏭 کارخانه و تولید",
@@ -57,6 +100,9 @@ LESSONS_DATA = {
             ("срок поставки", "سْرُک پاستافکی", "مهلت تحویل", "Срок поставки — две недели.", "مهلت تحویل دو هفته است."),
             ("образец", "اُبرازِتس", "نمونه", "Пришлите образец товара.", "نمونهٔ کالا را بفرستید."),
             ("партия", "پارتیا", "دسته/محموله", "Партия товара уже готова.", "محموله آماده است."),
+            ("мощность", "موشّنُست", "ظرفیت تولید", "Мощность завода — ۱۰۰۰ تن.", "ظرفیت کارخانه ۱۰۰۰ تن است."),
+            ("сырьё", "سیریو", "مواد اولیه", "Сырьё поставляется из Ирана.", "مواد اولیه از ایران تأمین می‌شود."),
+            ("упаковка", "اوپاکوفکا", "بسته‌بندی", "Упаковка должна быть прочной.", "بسته‌بندی باید محکم باشد."),
         ],
     },
     "client": {
@@ -69,6 +115,9 @@ LESSONS_DATA = {
             ("условия", "اُسلوُویا", "شرایط", "Условия оплаты — предоплата.", "شرایط پرداخت پیش‌پرداخت است."),
             ("оплата", "اُپلاتا", "پرداخت", "Оплата прошла успешно.", "پرداخت با موفقیت انجام شد."),
             ("предоплата", "پْرِداپلاتا", "پیش‌پرداخت", "Нужна предоплата ۳۰ درصد.", "پیش‌پرداخت ۳۰ درصد لازم است."),
+            ("переговоры", "پِرِگاوُری", "مذاکره", "Переговоры прошли успешно.", "مذاکرات با موفقیت انجام شد."),
+            ("поставщик", "پاستافشیک", "تأمین‌کننده", "Поставщик задержал отгрузку.", "تأمین‌کننده ارسال را به تأخیر انداخت."),
+            ("покупатель", "پاکوپاتِل", "خریدار", "Покупатель отказался от партии.", "خریدار از محموله صرف‌نظر کرد."),
         ],
     },
     "shop": {
@@ -78,9 +127,12 @@ LESSONS_DATA = {
             ("товар", "تاواَر", "کالا", "Этот товар пользуется спросом.", "این کالا پرطرفدار است."),
             ("витрина", "ویترینا", "ویترین", "Разместите товар на витрине.", "کالا را در ویترین بگذارید."),
             ("склад", "اسکلاد", "انبار", "На складе осталось мало товара.", "در انبار کالای کمی مانده."),
-            ("упаковка", "اوپاکوفکا", "بسته‌بندی", "Упаковка должна быть прочной.", "بسته‌بندی باید محکم باشد."),
             ("розница", "روزنیتسا", "خرده‌فروشی", "Мы продаём в розницу.", "ما خرده‌فروشی می‌کنیم."),
             ("опт", "اُپت", "عمده‌فروشی", "Цены на опт ниже.", "قیمت‌های عمده پایین‌تر است."),
+            ("ассортимент", "اَساسورتیمِنت", "تنوع کالا", "Ассортимент магазина широкий.", "تنوع کالای فروشگاه زیاد است."),
+            ("остаток", "استاتُک", "موجودی", "Остаток на складе — ۵۰ عدد.", "موجودی انبار ۵۰ عدد است."),
+            ("срок годности", "سْرُک گادناستی", "تاریخ انقضا", "Срок годности — ۶ ماه.", "تاریخ انقضا ۶ ماه است."),
+            ("касса", "کاسا", "صندوق فروش", "Касса работает до ۱۰ شب.", "صندوق تا ۱۰ شب کار می‌کند."),
         ],
     },
     "customs": {
@@ -92,6 +144,15 @@ LESSONS_DATA = {
             ("код ТН ВЭД", "کُد تِ اِن وِ اِد", "کد HS", "Укажите код ТН ВЭД.", "کد HS را وارد کنید."),
             ("досмотр", "داسموتْر", "بازرسی", "Таможенный досмотр назначен.", "بازرسی گمرکی تعیین شده."),
             ("сертификат", "سِرتیفیکات", "گواهی", "Нужен сертификат соответствия.", "گواهی انطباق لازم است."),
+            ("очистка груза", "اوچیستکا گروزا", "ترخیص کالا", "Очистка груза заняла ۳ روز.", "ترخیص کالا ۳ روز طول کشید."),
+            ("таможенный брокер", "تاموجنی بِراکر", "کارگزار گمرکی", "Наймите таможенного брокера.", "کارگزار گمرکی استخدام کنید."),
+            ("стоимость груза", "ستویمُست گروزا", "ارزش محموله", "Укажите стоимость груза.", "ارزش محموله را وارد کنید."),
+            ("происхождение", "پرایسخاژدِنیا", "مبدأ", "Страна происхождения — Иран.", "کشور مبدأ ایران است."),
+            ("вес брутто", "وِس بروتا", "وزن ناخالص", "Вес брутто — ۲۰۰۰ кг.", "وزن ناخالص ۲۰۰۰ کیلوگرم است."),
+            ("вес нетто", "وِس نِتا", "وزن خالص", "Вес нетто — ۱۸۰۰ кг.", "وزن خالص ۱۸۰۰ کیلوگرم است."),
+            ("транзит", "ترانزیت", "ترانزیت", "Груз идёт транзитом через Турцию.", "محموله از ترکیه ترانزیت می‌شود."),
+            ("штраф", "اشتراف", "جریمه", "Таможня наложила штраф.", "گمرک جریمه کرد."),
+            ("задержание", "زادِرژانیا", "توقیف", "Задержание груза — ۵ روز.", "توقیف محموله ۵ روز است."),
         ],
     },
     "shipping": {
@@ -103,6 +164,15 @@ LESSONS_DATA = {
             ("фрахт", "فْرَخت", "کرایهٔ حمل", "Стоимость фрахта выросла.", "هزینهٔ کرایه بالا رفته."),
             ("порт", "پُرت", "بندر", "Порт Новороссийск закрыт.", "بندر نووروسیسک بسته است."),
             ("срок доставки", "سْرُک داستافکی", "زمان تحویل", "Срок доставки — месяц.", "زمان تحویل یک ماه است."),
+            ("отгрузка", "آتروگسکا", "ارسال کالا", "Отгрузка назначена на пятницу.", "ارسال برای جمعه تعیین شده."),
+            ("перевозчик", "پِرِوُزچیک", "حمل‌کننده", "Перевозчик подтвердил бронь.", "حمل‌کننده رزرو را تأیید کرد."),
+            ("маршрут", "مارشروت", "مسیر", "Маршрут проходит через Каспий.", "مسیر از خزر می‌گذرد."),
+            ("таможенный склад", "تاموجنی اسکلاد", "انبار گمرکی", "Груз на таможенном складе.", "محموله در انبار گمرکی است."),
+            ("транспортная накладная", "ترانسپورتная ناکلادنايا", "بارنامهٔ حمل", "Оформите транспортную накладную.", "بارنامهٔ حمل را صادر کنید."),
+            ("страхование груза", "ستراخاوانیا گروزا", "بیمهٔ محموله", "Страхование груза обязательно.", "بیمهٔ محموله الزامی است."),
+            ("сборный груз", "سبُرنی گروز", "محمولهٔ تجمیعی", "Сборный груз дешевле.", "محمولهٔ تجمیعی ارزان‌تر است."),
+            ("пломба", "پلُمبا", "پلمب", "Пломба на контейнере цела.", "پلمب کانتینر سالم است."),
+            ("прибытие", "پریبی تیا", "ورود", "Прибытие судна — завтра.", "ورود کشتی فردا است."),
         ],
     },
     "payment": {
@@ -114,11 +184,48 @@ LESSONS_DATA = {
             ("банк", "بانک", "بانک", "Банк подтвердил перевод.", "بانک حواله را تأیید کرد."),
             ("перевод", "پِرِوُد", "حواله", "Перевод займёт ۲ дня.", "حواله ۲ روز طول می‌کشد."),
             ("аккредитив", "اَکرِدیتیو", "اعتبار اسنادی", "Откройте аккредитив.", "اعتبار اسنادی باز کنید."),
+            ("предоплата", "پْرِداپلاتا", "پیش‌پرداخت", "Предоплата — ۳۰ درصد.", "پیش‌پرداخت ۳۰ درصد است."),
+            ("задолженность", "زادالژِنُست", "بدهی", "Задолженность погашена.", "بدهی تسویه شد."),
+            ("платёж", "پلاتیوژ", "پرداخت (قسط)", "Платёж прошёл.", "پرداخت انجام شد."),
+            ("комиссия банка", "کامیسسیا بانکا", "کارمزد بانک", "Комиссия банка — ۱ درصد.", "کارمزد بانک ۱ درصد است."),
+            ("срок оплаты", "سْرُک اُپلاتی", "مهلت پرداخت", "Срок оплаты — ۳۰ дней.", "مهلت پرداخت ۳۰ روز است."),
+            ("валютный счёт", "وَلیوتنی شُت", "حساب ارزی", "Откройте валютный счёт.", "حساب ارزی باز کنید."),
+        ],
+    },
+    "incoterms": {
+        "name": "📜 اینکوترمز (Incoterms)",
+        "cards": [
+            ("EXW", "اِکس وُرکس", "تحویل در محل کارخانه", "EXW — покупатель забирает товар с завода.", "EXW — خریدار کالا را از کارخانه تحویل می‌گیرد."),
+            ("FCA", "اِف سی اِی", "تحویل به حمل‌کننده", "FCA — продавец передаёт товар перевозчику.", "FCA — فروشنده کالا را به حمل‌کننده تحویل می‌دهد."),
+            ("FAS", "اِف اِی اِس", "تحویل در کنار کشتی", "FAS — товар у борта судна.", "FAS — کالا در کنار کشتی."),
+            ("FOB", "اِف اُو بی", "تحویل روی کشتی", "FOB — товар на борту судна.", "FOB — کالا روی عرشهٔ کشتی."),
+            ("CFR", "سی اِف آر", "هزینه و کرایه حمل", "CFR — продавец оплачивает фрахт.", "CFR — فروشنده کرایه حمل را می‌پردازد."),
+            ("CIF", "سی آی اِف", "هزینه، بیمه و کرایه", "CIF — продавец страхует груз.", "CIF — فروشنده محموله را بیمه می‌کند."),
+            ("CPT", "سی پی تی", "کرایه پرداخت‌شده تا", "CPT — перевозка оплачена до пункта назначения.", "CPT — کرایه تا مقصد پرداخت شده."),
+            ("CIP", "سی آی پی", "کرایه و بیمه پرداخت‌شده تا", "CIP — перевозка и страхование оплачены до.", "CIP — کرایه و بیمه تا مقصد پرداخت شده."),
+            ("DAP", "دی اِی پی", "تحویل در محل مقصد", "DAP — поставка в согласованном месте.", "DAP — تحویل در محل توافق‌شده."),
+            ("DPU", "دی پی یو", "تحویل در محل تخلیه", "DPU — поставка после выгрузки.", "DPU — تحویل پس از تخلیه."),
+            ("DDP", "دی دی پی", "تحویل با پرداخت عوارض", "DDP — продавец оплачивает пошлину.", "DDP — فروشنده عوارض را می‌پردازد."),
+        ],
+    },
+    "grammar": {
+        "name": "📐 دستور زبان تجاری",
+        "cards": [
+            ("Я хочу заказать", "یا خاچو زاکازات", "من می‌خواهم سفارش دهم", "Я хочу заказать ۵۰۰ штук.", "من می‌خواهم ۵۰۰ عدد سفارش دهم."),
+            ("Мы предлагаем", "می پْرِدلاگایِم", "ما پیشنهاد می‌دهیم", "Мы предлагаем цену ۱۰ долларов.", "ما قیمت ۱۰ دلار پیشنهاد می‌دهیم."),
+            ("Вы можете", "وی موژِتِ", "شما می‌توانید", "Вы можете снизить цену?", "آیا می‌توانید قیمت را کم کنید؟"),
+            ("Нам нужно", "نام نوژنا", "ما نیاز داریم", "Нам нужно ۱۰۰۰ единиц.", "ما به ۱۰۰۰ واحد نیاز داریم."),
+            ("Это стоит", "اِتا استویت", "این هزینه دارد", "Это стоит ۵۰۰ долларов.", "این ۵۰۰ دلار هزینه دارد."),
+            ("Сколько стоит?", "اسکالکا استویت؟", "چقدر هزینه دارد؟", "Сколько стоит доставка?", "هزینهٔ تحویل چقدر است؟"),
+            ("Когда будет?", "کاگدا بودِت؟", "چه زمانی خواهد بود؟", "Когда будет отгрузка?", "ارسال چه زمانی خواهد بود؟"),
+            ("Где находится?", "گدِ ناخودیتسا؟", "کجا قرار دارد؟", "Где находится склад?", "انبار کجا قرار دارد؟"),
+            ("Я согласен", "یا ساگلاسِن", "من موافقم", "Я согласен на эти условия.", "من با این شرایط موافقم."),
+            ("Это дорого", "اِتا دوراگا", "این گران است", "Это дорого для нас.", "این برای ما گران است."),
         ],
     },
 }
 
-# ---------- تعليمات المساعد ----------
+# ====================== تعليمات المساعد ======================
 SYSTEM_PROMPT = (
     "تو یک مرافق و مساعد شخصی برای تاجران ایرانی هستی که با شرکت‌های تولیدی و "
     "حمل و نقل بین‌المللی روسیه کار می‌کنند.\n"
@@ -131,7 +238,7 @@ SYSTEM_PROMPT = (
     "همیشه به فارسی پاسخ بده."
 )
 
-# ---------- سيناريوهات محاكاة الأدوار ----------
+# ====================== سيناريوهات محاكاة الأدوار ======================
 ROLE_SCENARIOS = {
     "1": {
         "name": "🤝 عميل روسي — تفاوض على سعر",
@@ -157,9 +264,14 @@ MAX_ROLE_TURNS = 15
 role_sessions: dict[int, dict] = {}
 chat_history: dict[int, list[dict]] = {}
 user_lessons: dict[int, dict] = {}
+pronunciation_sessions: dict[int, dict] = {}
+placement_sessions: dict[int, dict] = {}
 MAX_HISTORY = 10
 
-# ---------- قاعدة البيانات ----------
+# ====================== FSRS ======================
+scheduler = Scheduler()
+
+# ====================== قاعدة البيانات ======================
 def init_db():
     conn = sqlite3.connect(DB_PATH)
     c = conn.cursor()
@@ -175,8 +287,14 @@ def init_db():
         user_id INTEGER, card_id INTEGER,
         easiness REAL DEFAULT 2.5, interval_d INTEGER DEFAULT 0,
         repetitions INTEGER DEFAULT 0, next_review TEXT, last_quality INTEGER,
+        fsrs_json TEXT,
         PRIMARY KEY (user_id, card_id)
     )""")
+    # ترقية الجدول القديم: إضافة عمود fsrs_json إن لم يكن موجودًا
+    c.execute("PRAGMA table_info(user_cards)")
+    cols = [row[1] for row in c.fetchall()]
+    if "fsrs_json" not in cols:
+        c.execute("ALTER TABLE user_cards ADD COLUMN fsrs_json TEXT")
     c.execute("""CREATE TABLE IF NOT EXISTS user_stats (
         user_id INTEGER PRIMARY KEY,
         first_name TEXT DEFAULT '',
@@ -228,35 +346,39 @@ def get_due_cards(user_id, limit=10):
     conn.close()
     return rows
 
-def sm2_update(user_id, card_id, quality):
+def srs_update(user_id, card_id, quality):
+    """تحديث البطاقة باستخدام FSRS (مع الاحتفاظ بالتوافق مع الأعمدة القديمة)."""
     conn = sqlite3.connect(DB_PATH)
     c = conn.cursor()
-    c.execute("SELECT easiness, interval_d, repetitions FROM user_cards WHERE user_id=? AND card_id=?", (user_id, card_id))
+    c.execute("SELECT fsrs_json FROM user_cards WHERE user_id=? AND card_id=?", (user_id, card_id))
     row = c.fetchone()
-    if row:
-        ef, interval, reps = row
+    if row and row[0]:
+        try:
+            card = FSRSCard.from_dict(json.loads(row[0]))
+        except Exception:
+            card = FSRSCard()
     else:
-        ef, interval, reps = 2.5, 0, 0
-    if quality < 3:
-        reps = 0
-        interval = 1
-    else:
-        if reps == 0:
-            interval = 1
-        elif reps == 1:
-            interval = 6
-        else:
-            interval = round(interval * ef)
-        reps += 1
-    ef = ef + (0.1 - (5 - quality) * (0.08 + (5 - quality) * 0.02))
-    if ef < 1.3:
-        ef = 1.3
-    next_review = (datetime.now() + timedelta(days=interval)).isoformat()
-    c.execute("INSERT OR REPLACE INTO user_cards (user_id, card_id, easiness, interval_d, repetitions, next_review, last_quality) VALUES (?,?,?,?,?,?,?)",
-              (user_id, card_id, ef, interval, reps, next_review, quality))
+        card = FSRSCard()
+
+    rating_map = {0: Rating.Again, 3: Rating.Hard, 4: Rating.Good, 5: Rating.Easy}
+    rating = rating_map.get(quality, Rating.Good)
+    try:
+        card, _ = scheduler.review_card(card, rating)
+    except Exception:
+        pass
+    due = card.due.isoformat() if hasattr(card, "due") and card.due else (datetime.now() + timedelta(days=1)).isoformat()
+
+    c.execute("""INSERT INTO user_cards (user_id, card_id, fsrs_json, next_review, repetitions)
+        VALUES (?, ?, ?, ?, 1)
+        ON CONFLICT(user_id, card_id) DO UPDATE SET
+            fsrs_json=excluded.fsrs_json,
+            next_review=excluded.next_review,
+            repetitions=repetitions+1""",
+              (user_id, card_id, json.dumps(card.to_dict()), due))
     conn.commit()
     conn.close()
 
+# ====================== المستخدمون ======================
 def get_user(user_id):
     conn = sqlite3.connect(DB_PATH)
     c = conn.cursor()
@@ -330,7 +452,7 @@ def get_all_users():
     conn.close()
     return [r[0] for r in rows]
 
-# ---------- Gamification ----------
+# ====================== Gamification ======================
 def add_xp(user_id, amount):
     conn = sqlite3.connect(DB_PATH)
     c = conn.cursor()
@@ -424,7 +546,7 @@ def get_leaderboard(limit=5):
     conn.close()
     return rows
 
-# ---------- إشعار التحديث ----------
+# ====================== إشعار التحديث ======================
 def get_version_hash():
     try:
         with open(__file__, "rb") as f:
@@ -432,7 +554,7 @@ def get_version_hash():
     except Exception:
         return "unknown"
 
-async def broadcast_update(bot):
+async def broadcast_update():
     if os.environ.get("RESET_VERSION", "").strip() and get_meta("reset_done") != "1":
         set_meta("version_counter", "0")
         set_meta("last_version", "")
@@ -456,25 +578,95 @@ async def broadcast_update(bot):
         except Exception:
             pass
 
-# ---------- استدعاء المساعد ----------
+# ====================== TTS (Edge TTS) ======================
+async def tts_to_file(text, voice="ru-RU-SvetlanaNeural", rate="+0%"):
+    """توليد ملف صوتي مؤقت. يعيد المسار أو None."""
+    if not TTS_ENABLED:
+        return None
+    try:
+        import edge_tts
+        tmp = tempfile.NamedTemporaryFile(delete=False, suffix=".mp3")
+        path = tmp.name
+        tmp.close()
+        communicate = edge_tts.Communicate(text, voice, rate=rate)
+        await communicate.save(path)
+        return path
+    except Exception as e:
+        print(f"[tts] error: {e}")
+        return None
+
+async def send_voice_message(message, text, voice="ru-RU-SvetlanaNeural"):
+    path = await tts_to_file(text, voice=voice)
+    if not path:
+        return
+    try:
+        await message.answer_voice(voice=open(path, "rb"))
+    except Exception:
+        try:
+            await message.answer_audio(audio=open(path, "rb"))
+        except Exception:
+            pass
+    finally:
+        try:
+            os.remove(path)
+        except Exception:
+            pass
+
+# ====================== ASR (Groq Whisper) ======================
+async def transcribe_voice(voice, language="ru"):
+    """تحويل الرسالة الصوتية إلى نص. يعيد النص أو None."""
+    if not ASR_ENABLED or not groq_client:
+        return None
+    tmp = tempfile.NamedTemporaryFile(delete=False, suffix=".ogg")
+    path = tmp.name
+    tmp.close()
+    try:
+        try:
+            file = await bot.get_file(voice.file_id)
+            await bot.download_file(file.file_path, path)
+        except Exception:
+            await bot.download_file_by_id(voice.file_id, path)
+        with open(path, "rb") as f:
+            resp = await groq_client.audio.transcriptions.create(
+                model="whisper-large-v3-turbo",
+                file=f,
+                language=language,
+            )
+        return getattr(resp, "text", str(resp)).strip()
+    except Exception as e:
+        print(f"[asr] error: {e}")
+        return None
+    finally:
+        try:
+            os.remove(path)
+        except Exception:
+            pass
+
+# ====================== استدعاء المساعد (Failover) ======================
 async def ask_ai(user_id, user_text):
-    if not GEMINI_API_KEY:
-        return "⚠️ مساعد هوشمند هنوز فعال نشده است."
+    if not LLM_PROVIDERS:
+        return "⚠️ هیچ ارائه‌دهنده‌ای تنظیم نشده است."
     history = chat_history.get(user_id, [])
     messages = [{"role": "system", "content": SYSTEM_PROMPT}] + history + [{"role": "user", "content": user_text}]
-    try:
-        response = await client.chat.completions.create(model=OPENAI_MODEL, messages=messages, temperature=0.4, max_tokens=450)
-        reply = response.choices[0].message.content.strip()
-    except Exception as e:
-        return f"⚠️ خطا در ارتباط با مساعد: {str(e)[:160]}"
-    history.append({"role": "user", "content": user_text})
-    history.append({"role": "assistant", "content": reply})
-    if len(history) > MAX_HISTORY * 2:
-        history = history[-MAX_HISTORY * 2:]
-    chat_history[user_id] = history
-    return reply
+    last_err = ""
+    for prov in LLM_PROVIDERS:
+        try:
+            response = await prov["client"].chat.completions.create(
+                model=prov["model"], messages=messages, temperature=0.4, max_tokens=450
+            )
+            reply = response.choices[0].message.content.strip()
+            history.append({"role": "user", "content": user_text})
+            history.append({"role": "assistant", "content": reply})
+            if len(history) > MAX_HISTORY * 2:
+                history = history[-MAX_HISTORY * 2:]
+            chat_history[user_id] = history
+            return reply
+        except Exception as e:
+            last_err = str(e)[:120]
+            continue
+    return f"⚠️ همهٔ ارائه‌دهندگان در دسترس نیستند. آخرین خطا: {last_err}"
 
-# ---------- محاكاة الأدوار ----------
+# ====================== محاكاة الأدوار ======================
 async def role_start(uid, scenario_id, message):
     if not is_pro(uid):
         await message.answer("🔒 این ویژگی فقط برای اشتراک Pro فعال است.\n💎 /pro")
@@ -488,7 +680,7 @@ async def role_start(uid, scenario_id, message):
         f"🎭 {sc['name']}\n\n"
         f"👤 {sc['opening_fa']}\n🇷🇺 {sc['opening']}\n\n"
         "پاسخ خود را به روسی بنویسید.\n"
-        "برای پایان و دریافت بازخورد دکمهٔ «🚪 پایان نقش» را بزنید."
+        "برای پایان دکمهٔ «🚪 پایان نقش» را بزنید."
     )
 
 async def role_turn(uid, text, message):
@@ -500,11 +692,18 @@ async def role_turn(uid, text, message):
     session["history"].append({"role": "user", "content": text})
     session["user_msgs"].append(text)
     messages = [{"role": "system", "content": sc["system"]}] + session["history"][-12:]
-    try:
-        response = await client.chat.completions.create(model=OPENAI_MODEL, messages=messages, temperature=0.7, max_tokens=200)
-        reply = response.choices[0].message.content.strip()
-    except Exception as e:
-        await message.reply(f"⚠️ خطا: {str(e)[:120]}")
+    reply = None
+    for prov in LLM_PROVIDERS:
+        try:
+            response = await prov["client"].chat.completions.create(
+                model=prov["model"], messages=messages, temperature=0.7, max_tokens=200
+            )
+            reply = response.choices[0].message.content.strip()
+            break
+        except Exception:
+            continue
+    if not reply:
+        await message.reply("⚠️ خطا در ارتباط با مدل.")
         return
     session["history"].append({"role": "assistant", "content": reply})
     session["turns"] += 1
@@ -514,13 +713,17 @@ async def role_feedback(session):
     sc = ROLE_SCENARIOS[session["scenario"]]
     transcript = "\n".join([f"- {m}" for m in session["user_msgs"]])
     prompt = f"مدرس زبان روسی هستید. پاسخ‌های کارآموز در «{sc['name']}»:\n\n{transcript}\n\nبازخورد کوتاه (۶ خط) به فارسی:\n✅ نقاط قوت\n⚠️ اشتباهات\n💡 پیشنهاد"
-    try:
-        response = await client.chat.completions.create(model=OPENAI_MODEL, messages=[{"role": "user", "content": prompt}], temperature=0.3, max_tokens=400)
-        return "📊 بازخورد جلسه:\n\n" + response.choices[0].message.content.strip()
-    except Exception as e:
-        return f"⚠️ خطا: {str(e)[:120]}"
+    for prov in LLM_PROVIDERS:
+        try:
+            response = await prov["client"].chat.completions.create(
+                model=prov["model"], messages=[{"role": "user", "content": prompt}], temperature=0.3, max_tokens=400
+            )
+            return "📊 بازخورد جلسه:\n\n" + response.choices[0].message.content.strip()
+        except Exception:
+            continue
+    return "⚠️ خطا در تولید بازخورد."
 
-# ---------- الدروس ----------
+# ====================== الدروس ======================
 def make_quiz(category, num=3):
     conn = sqlite3.connect(DB_PATH)
     c = conn.cursor()
@@ -560,8 +763,11 @@ async def show_card(send_func, uid, card_row, session):
          InlineKeyboardButton(text="🟠 سخت", callback_data=f"r:{card_id}:3")],
         [InlineKeyboardButton(text="🟢 خوب", callback_data=f"r:{card_id}:4"),
          InlineKeyboardButton(text="🔵 آسان", callback_data=f"r:{card_id}:5")],
+        [InlineKeyboardButton(text="🔊 نطق", callback_data=f"tts:{card_id}")],
     ])
     await send_func(text, reply_markup=kb)
+    # إرسال صوت الكلمة تلقائيًا
+    await send_voice_message(send_func.__self__ if hasattr(send_func, "__self__") else None, russian) if False else None
 
 async def start_quiz(callback, uid, session):
     questions = make_quiz(session["category"], 3)
@@ -610,19 +816,140 @@ async def finish_lesson_quiz(callback, uid, session):
     if badges:
         await callback.message.answer("🏅 نشان‌های جدید:\n" + "\n".join(badges))
 
-# ---------- لوحة الأزرار الرئيسية ----------
+# ====================== اختبار تحديد المستوى ======================
+PLACEMENT_LEVELS = ["A1", "A1", "A2", "A2", "B1"]
+
+async def placement_generate_question(step, previous_answers):
+    level = PLACEMENT_LEVELS[min(step, len(PLACEMENT_LEVELS) - 1)]
+    prev = "\n".join([f"Q{i+1}: {a}" for i, a in enumerate(previous_answers)]) or "none"
+    prompt = (
+        f"You are a Russian language placement test designer. "
+        f"Generate ONE question in Persian for level {level} that requires the user to answer in Russian. "
+        f"Previous answers: {prev}. "
+        f"Return ONLY the question text, nothing else."
+    )
+    for prov in LLM_PROVIDERS:
+        try:
+            resp = await prov["client"].chat.completions.create(
+                model=prov["model"], messages=[{"role": "user", "content": prompt}], temperature=0.5, max_tokens=120
+            )
+            return resp.choices[0].message.content.strip()
+        except Exception:
+            continue
+    return "Как вас зовут?" if step == 0 else "Что вы продаёте?"
+
+async def placement_evaluate(answers):
+    prompt = (
+        "You are a Russian language examiner. Based on the following answers, "
+        "estimate the CEFR level (A1, A2, B1, B2) and give a short Persian explanation (3 lines).\n\n"
+        + "\n".join([f"{i+1}. {a}" for i, a in enumerate(answers)])
+        + "\n\nReturn: LEVEL: X\nEXPLANATION: ..."
+    )
+    for prov in LLM_PROVIDERS:
+        try:
+            resp = await prov["client"].chat.completions.create(
+                model=prov["model"], messages=[{"role": "user", "content": prompt}], temperature=0.2, max_tokens=250
+            )
+            return resp.choices[0].message.content.strip()
+        except Exception:
+            continue
+    return "LEVEL: A1\nEXPLANATION: تست کامل نشد."
+
+async def placement_start(uid, message):
+    placement_sessions[uid] = {"step": 0, "questions": [], "answers": []}
+    q = await placement_generate_question(0, [])
+    placement_sessions[uid]["questions"].append(q)
+    await message.answer(
+        "📝 آزمون تعیین سطح — ۵ سؤال\n\n"
+        "به فارسی پاسخ دهید (ترجیحاً به روسی).\n\n"
+        f"❓ سؤال ۱/۵:\n{q}\n\n"
+        "برای لغو: /cancel"
+    )
+
+async def placement_turn(uid, text, message):
+    session = placement_sessions[uid]
+    session["answers"].append(text)
+    session["step"] += 1
+    if session["step"] >= len(PLACEMENT_LEVELS):
+        await message.answer("⏳ در حال ارزیابی...")
+        result = await placement_evaluate(session["answers"])
+        placement_sessions.pop(uid, None)
+        await message.answer("📊 نتیجهٔ تعیین سطح:\n\n" + result)
+        return
+    q = await placement_generate_question(session["step"], session["answers"])
+    session["questions"].append(q)
+    step = session["step"] + 1
+    await message.answer(f"❓ سؤال {step}/۵:\n{q}")
+
+# ====================== تمرین تلفظ ======================
+async def pronunciation_start(uid, message):
+    if not is_pro(uid):
+        await message.answer("🔒 فقط برای Pro.")
+        return
+    conn = sqlite3.connect(DB_PATH)
+    c = conn.cursor()
+    c.execute("SELECT russian, persian_pron FROM cards ORDER BY RANDOM() LIMIT 1")
+    row = c.fetchone()
+    conn.close()
+    if not row:
+        await message.answer("⚠️ کارتی موجود نیست.")
+        return
+    word, pron = row
+    pronunciation_sessions[uid] = {"word": word, "pron": pron}
+    await message.answer(
+        f"🎤 کلمهٔ زیر را با صدای بلند به روسی بگویید:\n\n"
+        f"🇷🇺 {word}\n"
+        f"🔊 {pron}\n\n"
+        "سپس پیام صوتی خود را ارسال کنید."
+    )
+    await send_voice_message(message, word)
+
+async def pronunciation_check(uid, message, voice):
+    session = pronunciation_sessions.pop(uid, None)
+    if not session:
+        return
+    text = await transcribe_voice(voice, language="ru")
+    if not text:
+        await message.answer("⚠️ نتوانستم صدا را بشنوم. دوباره تلاش کنید.")
+        return
+    target = session["word"].lower().strip()
+    got = text.lower().strip()
+    import difflib
+    ratio = difflib.SequenceMatcher(None, target, got).ratio()
+    pct = int(ratio * 100)
+    if pct >= 80:
+        verdict = "✅ عالی!"
+        xp = 10
+    elif pct >= 50:
+        verdict = "🟡 نزدیک بود."
+        xp = 5
+    else:
+        verdict = "🔴 دوباره تلاش کنید."
+        xp = 2
+    add_xp(uid, xp)
+    await message.answer(
+        f"🎤 نتیجهٔ تلفظ:\n\n"
+        f"🎯 کلمهٔ هدف: {session['word']}\n"
+        f"👂 شنیده شد: {text}\n"
+        f"📊 شباهت: {pct}%\n"
+        f"{verdict}\n"
+        f"⭐️ +{xp} XP"
+    )
+
+# ====================== قائمة الأزرار ======================
 def main_menu():
     return ReplyKeyboardMarkup(
         keyboard=[
             [KeyboardButton(text="📚 دروس"), KeyboardButton(text="🔁 مرور")],
             [KeyboardButton(text="👤 مساعد"), KeyboardButton(text="🎭 نقش")],
             [KeyboardButton(text="📊 وضعیت"), KeyboardButton(text="🏆 مقام")],
+            [KeyboardButton(text="📝 تعیین سطح"), KeyboardButton(text="🎤 تمرین تلفظ")],
             [KeyboardButton(text="💎 Pro"), KeyboardButton(text="📖 راهنما")],
         ],
         resize_keyboard=True,
     )
 
-# ---------- البوت ----------
+# ====================== البوت ======================
 dp = Dispatcher()
 
 @dp.message(CommandStart())
@@ -651,14 +978,15 @@ async def start(message: Message):
 async def help_btn(message: Message):
     await message.answer(
         "📖 راهنمای ربات\n\n"
-        "📚 دروس — درس‌های تجاری روسی با تلفظ فارسی\n"
-        "🔁 مرور — مرور کارت‌های گذشته (تکرار متباعد)\n"
-        "👤 مساعد — سؤال تجاری یا کلمهٔ روسی بفرستید\n"
-        "🎭 نقش — تمرین مکالمه با عميل/گمرک/شرکت حمل\n"
-        "📊 وضعیت — امتیاز، پیوستگی و نشان‌ها\n"
+        "📚 دروس — ۸ دستهٔ تجاری با تلفظ فارسی و صوت\n"
+        "🔁 مرور — مرور کارت‌ها با الگوریتم FSRS\n"
+        "👤 مساعد — سؤال تجاری یا کلمهٔ روسی\n"
+        "🎭 نقش — مکالمه با عميل/گمرک/شرکت حمل\n"
+        "📊 وضعیت — امتیاز و نشان‌ها\n"
         "🏆 مقام — جدول امتیازات\n"
-        "💎 Pro — اطلاعات اشتراک\n\n"
-        "همه چیز با دکمه‌هاست — نیازی به نوشتن دستور نیست."
+        "📝 تعیین سطح — آزمون ۵ سؤالی\n"
+        "🎤 تمرین تلفظ — ضبط صدا و مقایسه\n"
+        "💎 Pro — اطلاعات اشتراک"
     )
 
 @dp.message(F.text == "📊 وضعیت")
@@ -671,6 +999,8 @@ async def status_btn(message: Message):
         extra += "\n🎭 جلسهٔ نقش فعال"
     if uid in user_lessons:
         extra += "\n📚 درس فعال"
+    if uid in placement_sessions:
+        extra += "\n📝 آزمون سطح فعال"
     header = f"✅ Pro — {trial_days_left(uid)} روز باقی" if is_pro(uid) else f"🆓 رایگان — {get_usage(uid)}/{FREE_LIMIT}"
     await message.answer(
         f"{header}\n"
@@ -698,19 +1028,20 @@ async def top_btn(message: Message):
 async def pro_btn(message: Message):
     await message.answer(
         "💎 اشتراک Pro:\n"
-        "• دسترسی نامحدود به مساعد هوشمند\n"
-        "• ۶ دستهٔ درس تجاری با تلفظ فارسی\n"
-        "• تکرار متباعد و آزمون پس از هر درس\n"
+        "• مساعد هوشمند نامحدود\n"
+        "• ۸ دستهٔ درس تجاری + صوت\n"
+        "• مرور FSRS + آزمون\n"
         "• محاکات با عميل/گمرک/شرکت حمل\n"
-        "• جدول امتیازات و نشان‌ها\n\n"
-        "درگاه پرداخت به‌زودی اضافه می‌شود."
+        "• تمرین تلفظ با هوش مصنوعی\n"
+        "• آزمون تعیین سطح\n\n"
+        "درگاه پرداخت به‌زودی."
     )
 
 @dp.message(F.text == "📚 دروس")
 async def lessons_btn(message: Message):
     uid = message.from_user.id
     if not is_pro(uid):
-        await message.answer("🔒 دروس فقط برای Pro. 💎 Pro را بزنید.")
+        await message.answer("🔒 دروس فقط برای Pro.")
         return
     buttons = []
     for key, data in LESSONS_DATA.items():
@@ -722,11 +1053,11 @@ async def lessons_btn(message: Message):
 async def review_btn(message: Message):
     uid = message.from_user.id
     if not is_pro(uid):
-        await message.answer("🔒 مرور فقط برای Pro. 💎 Pro را بزنید.")
+        await message.answer("🔒 مرور فقط برای Pro.")
         return
     due = get_due_cards(uid, 10)
     if not due:
-        await message.answer("✅ هیچ کارتی برای مرور نیست. همه چیز تازه است!")
+        await message.answer("✅ هیچ کارتی برای مرور نیست.")
         return
     user_lessons[uid] = {
         "category": "review",
@@ -745,10 +1076,10 @@ async def review_btn(message: Message):
 async def role_btn(message: Message):
     uid = message.from_user.id
     if not is_pro(uid):
-        await message.answer("🔒 فقط برای Pro. 💎 Pro را بزنید.")
+        await message.answer("🔒 فقط برای Pro.")
         return
     if uid in role_sessions:
-        await message.answer("🎭 جلسهٔ فعال دارید. برای پایان دکمهٔ «🚪 پایان نقش» را بزنید.")
+        await message.answer("🎭 جلسهٔ فعال دارید. «🚪 پایان نقش» را بزنید.")
         return
     buttons = []
     for k, v in ROLE_SCENARIOS.items():
@@ -774,12 +1105,27 @@ async def role_end_btn(message: Message):
 async def assistant_btn(message: Message):
     await message.answer(
         "👤 مساعد فعال است.\n\n"
-        "هر کلمه یا جملهٔ روسی بفرستید — ترجمه، تلفظ فارسی و توضیح می‌گیرید.\n"
-        "یا هر سؤال تجاری به فارسی بپرسید.\n\n"
+        "هر کلمه یا جملهٔ روسی بفرستید — ترجمه، تلفظ و توضیح.\n"
+        "یا پیام صوتی بفرستید تا بشنوم و پاسخ دهم.\n\n"
         "مثال: таможня"
     )
 
-# ---------- Callback handlers ----------
+@dp.message(F.text == "📝 تعیین سطح")
+async def placement_btn(message: Message):
+    uid = message.from_user.id
+    create_user(uid)
+    if uid in placement_sessions:
+        await message.answer("📝 آزمون فعال دارید. پاسخ دهید یا /cancel.")
+        return
+    await placement_start(uid, message)
+
+@dp.message(F.text == "🎤 تمرین تلفظ")
+async def pronunciation_btn(message: Message):
+    uid = message.from_user.id
+    create_user(uid)
+    await pronunciation_start(uid, message)
+
+# ====================== Callback handlers ======================
 @dp.callback_query()
 async def on_callback(callback: CallbackQuery):
     await callback.answer()
@@ -815,6 +1161,13 @@ async def on_callback(callback: CallbackQuery):
         await role_start(uid, sid, callback.message)
         return
 
+    if data.startswith("tts:"):
+        card_id = int(data.split(":", 1)[1])
+        card = get_card(card_id)
+        if card:
+            await send_voice_message(callback.message, card[1])
+        return
+
     if data.startswith("r:"):
         parts = data.split(":")
         if len(parts) != 3:
@@ -827,7 +1180,7 @@ async def on_callback(callback: CallbackQuery):
         session = user_lessons[uid]
         if session["phase"] != "learn":
             return
-        sm2_update(uid, card_id, quality)
+        srs_update(uid, card_id, quality)
         xp_map = {0: 0, 3: 1, 4: 2, 5: 3}
         xp = xp_map.get(quality, 1)
         if xp > 0:
@@ -872,12 +1225,43 @@ async def on_callback(callback: CallbackQuery):
             await show_quiz_question(callback, uid, session)
         return
 
-# ---------- المعالج الرئيسي ----------
+# ====================== الصوت الوارد ======================
+@dp.message(F.voice)
+async def handle_voice(message: Message):
+    uid = message.from_user.id
+    create_user(uid)
+    if not is_pro(uid):
+        used = get_usage(uid)
+        if used >= FREE_LIMIT:
+            await message.reply("🔒 سهمیهٔ امروز تمام شد. 💎 Pro")
+            return
+        inc_usage(uid)
+
+    # تمرین تلفظ
+    if uid in pronunciation_sessions:
+        await pronunciation_check(uid, message, message.voice)
+        return
+
+    # مساعد صوتي: تحويل الصوت إلى نص ثم الرد
+    text = await transcribe_voice(message.voice, language="ru")
+    if not text:
+        await message.reply("⚠️ نتوانستم صدا را بشنوم. دوباره تلاش کنید.")
+        return
+    await message.reply(f"👂 شنیده شد: {text}")
+    reply = await ask_ai(uid, text)
+    await message.reply(reply)
+    await send_voice_message(message, reply, voice="fa-IR-DilaraNeural")
+
+# ====================== المعالج النصي ======================
 @dp.message(F.text)
 async def handle(message: Message):
     uid = message.from_user.id
     create_user(uid)
     text = message.text.strip()
+
+    if uid in placement_sessions:
+        await placement_turn(uid, text, message)
+        return
 
     if uid in role_sessions:
         await role_turn(uid, text, message)
@@ -887,10 +1271,15 @@ async def handle(message: Message):
         await message.answer("📌 لطفاً از دکمه‌های بالا استفاده کنید.")
         return
 
+    if uid in pronunciation_sessions:
+        await message.answer("🎤 لطفاً پیام صوتی بفرستید یا /cancel.")
+        return
+
     word = text.lower()
     if word in PRONUNCIATION:
         if is_pro(uid):
             await message.reply(f"🔊 تلفظ فارسی: {PRONUNCIATION[word]}")
+            await send_voice_message(message, word)
             return
         used = get_usage(uid)
         if used >= FREE_LIMIT:
@@ -910,12 +1299,42 @@ async def handle(message: Message):
     reply = await ask_ai(uid, text)
     await message.reply(reply)
 
+# ====================== الأوامر ======================
+@dp.message(F.text == "/status")
+async def status_cmd(message: Message):
+    await status_btn(message)
+
+@dp.message(F.text == "/pro")
+async def pro_cmd(message: Message):
+    await pro_btn(message)
+
+@dp.message(F.text == "/reset")
+async def reset_cmd(message: Message):
+    uid = message.from_user.id
+    chat_history.pop(uid, None)
+    await message.reply("🔄 حافظهٔ گفتگو پاک شد.")
+
+@dp.message(F.text == "/cancel")
+async def cancel_cmd(message: Message):
+    uid = message.from_user.id
+    cancelled = False
+    for d in (user_lessons, role_sessions, pronunciation_sessions, placement_sessions):
+        if uid in d:
+            d.pop(uid, None)
+            cancelled = True
+    await message.reply("🚫 لغو شد." if cancelled else "چیزی برای لغو نیست.")
+
+@dp.message(F.text == "/placement")
+async def placement_cmd(message: Message):
+    await placement_btn(message)
+
+# ====================== التشغيل ======================
 async def run():
     os.makedirs(os.path.dirname(DB_PATH), exist_ok=True)
     init_db()
     seed_lessons()
-    bot = Bot(TOKEN)
-    await broadcast_update(bot)
+    build_llm_providers()
+    await broadcast_update()
     await dp.start_polling(bot, skip_updates=True)
 
 if __name__ == "__main__":
