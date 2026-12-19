@@ -8,7 +8,9 @@ from datetime import datetime, timedelta, date
 from baleropy import Bot, Dispatcher, F
 from baleropy.filters import CommandStart
 from baleropy.types import (
-    Message, CallbackQuery, InlineKeyboardMarkup, InlineKeyboardButton
+    Message, CallbackQuery,
+    InlineKeyboardMarkup, InlineKeyboardButton,
+    ReplyKeyboardMarkup, KeyboardButton
 )
 from openai import AsyncOpenAI
 
@@ -43,7 +45,7 @@ PRONUNCIATION = {
     "отгрузка": "آتروگسكا (ارسال کالا)",
 }
 
-# ---------- الدروس الشاملة ----------
+# ---------- الدروس ----------
 LESSONS_DATA = {
     "factory": {
         "name": "🏭 کارخانه و تولید",
@@ -120,13 +122,12 @@ LESSONS_DATA = {
 SYSTEM_PROMPT = (
     "تو یک مرافق و مساعد شخصی برای تاجران ایرانی هستی که با شرکت‌های تولیدی و "
     "حمل و نقل بین‌المللی روسیه کار می‌کنند.\n"
-    "لحن تو صمیمی، حرفه‌ای و راهنماست — مثل یک مشاور تجاری که همیشه در دسترس است.\n\n"
+    "لحن تو صمیمی، حرفه‌ای و راهنماست.\n"
     "وظایف:\n"
     "1. ترجمهٔ کلمات و جملات روسی به فارسی و برعکس.\n"
-    "2. نوشتن تلفظ روسی با حروف فارسی (نه لاتین، نه سیریلیک) — همیشه در خطی جدا با 🔊.\n"
+    "2. نوشتن تلفظ روسی با حروف فارسی — در خطی جدا با 🔊.\n"
     "3. توضیح اصطلاحات گمرک، حمل و نقل، بارنامه، فاکتور، INCOTERMS و مذاکره.\n"
-    "4. اگر تاجر جمله‌ای فارسی فرستاد و خواست به روسی بگوید، ترجمه + تلفظ فارسی بده.\n"
-    "5. پاسخ کوتاه و کاربردی (حداکثر ۶ خط) مگر اینکه کاربر توضیح بیشتری خواست.\n\n"
+    "4. پاسخ کوتاه و کاربردی (حداکثر ۶ خط).\n\n"
     "همیشه به فارسی پاسخ بده."
 )
 
@@ -136,28 +137,19 @@ ROLE_SCENARIOS = {
         "name": "🤝 عميل روسي — تفاوض على سعر",
         "opening": "Здравствуйте! Я готов обсудить заказ. Какую цену вы предлагаете?",
         "opening_fa": "سلام! آماده‌ام سفارش را بررسی کنم. چه قیمتی پیشنهاد می‌دهید؟",
-        "system": (
-            "You are a Russian business client negotiating with an Iranian trader. "
-            "Speak ONLY Russian. 1-2 short sentences. Push back on price, ask delivery time."
-        ),
+        "system": "You are a Russian business client negotiating. Speak ONLY Russian. 1-2 short sentences. Push back on price.",
     },
     "2": {
         "name": "🛃 موظف جمارك — بازرسی کالا",
         "opening": "Добрый день. Покажите документы на груз.",
         "opening_fa": "روز بخیر. مدارک محموله را نشان دهید.",
-        "system": (
-            "You are a Russian customs officer. Formal tone. Speak ONLY Russian. "
-            "Ask about HS code, invoice, packaging, origin, weight. 1-2 sentences."
-        ),
+        "system": "You are a Russian customs officer. Formal. Speak ONLY Russian. Ask about HS code, invoice, weight.",
     },
     "3": {
         "name": "🚢 شركة شحن — تأييد بارنامه",
         "opening": "Здравствуйте! Подтвердите данные коносамента.",
         "opening_fa": "سلام! اطلاعات بارنامه را تأیید کنید.",
-        "system": (
-            "You are a Russian shipping agent. Speak ONLY Russian. "
-            "Ask to confirm: container number, weight, port, ETA. 1-2 sentences."
-        ),
+        "system": "You are a Russian shipping agent. Speak ONLY Russian. Ask about container, weight, port, ETA.",
     },
 }
 
@@ -203,10 +195,8 @@ def seed_lessons():
         for card in data["cards"]:
             c.execute("SELECT id FROM cards WHERE category=? AND russian=?", (category, card[0]))
             if not c.fetchone():
-                c.execute(
-                    "INSERT INTO cards (category, russian, persian_pron, persian_meaning, example_ru, example_fa) VALUES (?,?,?,?,?,?)",
-                    (category, card[0], card[1], card[2], card[3], card[4])
-                )
+                c.execute("INSERT INTO cards (category, russian, persian_pron, persian_meaning, example_ru, example_fa) VALUES (?,?,?,?,?,?)",
+                          (category, card[0], card[1], card[2], card[3], card[4]))
     conn.commit()
     conn.close()
 
@@ -230,12 +220,10 @@ def get_due_cards(user_id, limit=10):
     conn = sqlite3.connect(DB_PATH)
     c = conn.cursor()
     now = datetime.now().isoformat()
-    c.execute("""
-        SELECT c.id, c.russian, c.persian_pron, c.persian_meaning, c.example_ru, c.example_fa
+    c.execute("""SELECT c.id, c.russian, c.persian_pron, c.persian_meaning, c.example_ru, c.example_fa
         FROM cards c INNER JOIN user_cards uc ON c.id = uc.card_id
         WHERE uc.user_id = ? AND uc.next_review <= ?
-        ORDER BY uc.next_review ASC LIMIT ?
-    """, (user_id, now, limit))
+        ORDER BY uc.next_review ASC LIMIT ?""", (user_id, now, limit))
     rows = c.fetchall()
     conn.close()
     return rows
@@ -264,10 +252,8 @@ def sm2_update(user_id, card_id, quality):
     if ef < 1.3:
         ef = 1.3
     next_review = (datetime.now() + timedelta(days=interval)).isoformat()
-    c.execute(
-        "INSERT OR REPLACE INTO user_cards (user_id, card_id, easiness, interval_d, repetitions, next_review, last_quality) VALUES (?,?,?,?,?,?,?)",
-        (user_id, card_id, ef, interval, reps, next_review, quality)
-    )
+    c.execute("INSERT OR REPLACE INTO user_cards (user_id, card_id, easiness, interval_d, repetitions, next_review, last_quality) VALUES (?,?,?,?,?,?,?)",
+              (user_id, card_id, ef, interval, reps, next_review, quality))
     conn.commit()
     conn.close()
 
@@ -451,7 +437,6 @@ async def broadcast_update(bot):
         set_meta("version_counter", "0")
         set_meta("last_version", "")
         set_meta("reset_done", "1")
-        print("[broadcast] version counter reset to 0 (one-time)")
     current = get_version_hash()
     if get_meta("last_version") == current:
         return
@@ -461,19 +446,15 @@ async def broadcast_update(bot):
     version_str = f"1.0.{counter}"
     users = get_all_users()
     if not users:
-        print(f"[broadcast] v{version_str} set (no users yet)")
         return
     date_str = date.today().isoformat()
     msg = f"📢 به‌روزرسانی جدید ربات\n🗓 تاریخ: {date_str}\n🔖 نسخه: {version_str}"
-    sent = 0
     for uid in users:
         try:
             await bot.send_message(chat_id=uid, text=msg)
-            sent += 1
             await asyncio.sleep(0.05)
-        except Exception as e:
-            print(f"[broadcast] failed {uid}: {e}")
-    print(f"[broadcast] v{version_str} sent to {sent}/{len(users)}")
+        except Exception:
+            pass
 
 # ---------- استدعاء المساعد ----------
 async def ask_ai(user_id, user_text):
@@ -494,34 +475,27 @@ async def ask_ai(user_id, user_text):
     return reply
 
 # ---------- محاكاة الأدوار ----------
-async def role_command(uid, text, message):
+async def role_start(uid, scenario_id, message):
     if not is_pro(uid):
-        await message.reply("🔒 این ویژگی فقط برای اشتراک Pro فعال است.\n/pro")
+        await message.answer("🔒 این ویژگی فقط برای اشتراک Pro فعال است.\n💎 /pro")
         return
     if uid in role_sessions:
-        await message.reply("⚠️ یک جلسهٔ فعال دارید. برای پایان: /end")
+        await message.answer("⚠️ یک جلسهٔ فعال دارید. ابتدا آن را پایان دهید.")
         return
-    parts = text.split()
-    if len(parts) == 1:
-        out = "🎭 سناریوی تمرین را انتخاب کنید:\n\n"
-        for k, v in ROLE_SCENARIOS.items():
-            out += f"{k}. {v['name']}\n"
-        out += "\nمثال: /role 1"
-        await message.answer(out)
-        return
-    sid = parts[1]
-    if sid not in ROLE_SCENARIOS:
-        await message.reply("❌ سناریو نامعتبر.")
-        return
-    sc = ROLE_SCENARIOS[sid]
-    role_sessions[uid] = {"scenario": sid, "history": [{"role": "assistant", "content": sc["opening"]}], "turns": 0, "user_msgs": []}
-    await message.answer(f"🎭 {sc['name']}\n\n👤 {sc['opening_fa']}\n🇷🇺 {sc['opening']}\n\nپاسخ خود را به روسی بنویسید.\n/end برای بازخورد")
+    sc = ROLE_SCENARIOS[scenario_id]
+    role_sessions[uid] = {"scenario": scenario_id, "history": [{"role": "assistant", "content": sc["opening"]}], "turns": 0, "user_msgs": []}
+    await message.answer(
+        f"🎭 {sc['name']}\n\n"
+        f"👤 {sc['opening_fa']}\n🇷🇺 {sc['opening']}\n\n"
+        "پاسخ خود را به روسی بنویسید.\n"
+        "برای پایان و دریافت بازخورد دکمهٔ «🚪 پایان نقش» را بزنید."
+    )
 
 async def role_turn(uid, text, message):
     session = role_sessions[uid]
     sc = ROLE_SCENARIOS[session["scenario"]]
     if session["turns"] >= MAX_ROLE_TURNS:
-        await message.reply("⚠️ حداکثر نوبت. /end")
+        await message.reply("⚠️ حداکثر نوبت رسید. دکمهٔ «🚪 پایان نقش» را بزنید.")
         return
     session["history"].append({"role": "user", "content": text})
     session["user_msgs"].append(text)
@@ -539,18 +513,15 @@ async def role_turn(uid, text, message):
 async def role_feedback(session):
     sc = ROLE_SCENARIOS[session["scenario"]]
     transcript = "\n".join([f"- {m}" for m in session["user_msgs"]])
-    prompt = (
-        f"شما مدرس زبان روسی هستید. کارآموز در سناریوی «{sc['name']}» پاسخ‌های زیر را داده:\n\n"
-        f"{transcript}\n\nبازخورد کوتاه (حداکثر ۶ خط) به فارسی:\n✅ نقاط قوت\n⚠️ اشتباهات\n💡 پیشنهاد"
-    )
+    prompt = f"مدرس زبان روسی هستید. پاسخ‌های کارآموز در «{sc['name']}»:\n\n{transcript}\n\nبازخورد کوتاه (۶ خط) به فارسی:\n✅ نقاط قوت\n⚠️ اشتباهات\n💡 پیشنهاد"
     try:
         response = await client.chat.completions.create(model=OPENAI_MODEL, messages=[{"role": "user", "content": prompt}], temperature=0.3, max_tokens=400)
         return "📊 بازخورد جلسه:\n\n" + response.choices[0].message.content.strip()
     except Exception as e:
         return f"⚠️ خطا: {str(e)[:120]}"
 
-# ---------- الدروس (SM-2 + Quiz) ----------
-def make_quiz(category, num_questions=3):
+# ---------- الدروس ----------
+def make_quiz(category, num=3):
     conn = sqlite3.connect(DB_PATH)
     c = conn.cursor()
     c.execute("SELECT id, russian, persian_meaning FROM cards WHERE category=?", (category,))
@@ -559,7 +530,7 @@ def make_quiz(category, num_questions=3):
     if len(all_cards) < 4:
         return []
     questions = []
-    sample = random.sample(all_cards, min(num_questions, len(all_cards)))
+    sample = random.sample(all_cards, min(num, len(all_cards)))
     for card_id, russian, meaning in sample:
         wrong = [c[2] for c in all_cards if c[0] != card_id]
         wrong_sample = random.sample(wrong, min(3, len(wrong)))
@@ -628,23 +599,28 @@ async def finish_lesson_noquiz(callback, uid, session):
 async def finish_lesson_quiz(callback, uid, session):
     correct = session["correct"]
     total = len(session["quiz"])
-    bonus = 10
-    if correct == total:
-        bonus = 20
-    elif correct >= total * 0.5:
-        bonus = 10
-    add_xp(uid, bonus)
+    bonus = 20 if correct == total else (10 if correct >= total * 0.5 else 0)
+    if bonus:
+        add_xp(uid, bonus)
     total_xp = session["xp_earned"] + bonus
-    text = (
-        f"🎉 درس کامل شد!\n\n"
-        f"📊 نتیجهٔ آزمون: {correct}/{total}\n"
-        f"⭐️ XP درس: {session['xp_earned']} + {bonus} = {total_xp}\n"
-    )
+    text = f"🎉 درس کامل شد!\n\n📊 نتیجهٔ آزمون: {correct}/{total}\n⭐️ XP درس: {session['xp_earned']} + {bonus} = {total_xp}"
     await callback.message.answer(text)
     user_lessons.pop(uid, None)
     badges = check_badges(uid)
     if badges:
         await callback.message.answer("🏅 نشان‌های جدید:\n" + "\n".join(badges))
+
+# ---------- لوحة الأزرار الرئيسية ----------
+def main_menu():
+    return ReplyKeyboardMarkup(
+        keyboard=[
+            [KeyboardButton(text="📚 دروس"), KeyboardButton(text="🔁 مرور")],
+            [KeyboardButton(text="👤 مساعد"), KeyboardButton(text="🎭 نقش")],
+            [KeyboardButton(text="📊 وضعیت"), KeyboardButton(text="🏆 مقام")],
+            [KeyboardButton(text="💎 Pro"), KeyboardButton(text="📖 راهنما")],
+        ],
+        resize_keyboard=True,
+    )
 
 # ---------- البوت ----------
 dp = Dispatcher()
@@ -659,30 +635,44 @@ async def start(message: Message):
         pass
     if is_pro(uid):
         await message.answer(
-            f"🎁 خوش آمدید! اشتراک Pro شما فعال است ({trial_days_left(uid)} روز باقی‌مانده).\n\n"
-            "🤖 من مرافق و مساعد شخصی شما هستم.\n"
-            "هر کلمه یا جملهٔ روسی بفرستید — ترجمه، تلفظ فارسی و توضیح می‌گیرید.\n\n"
-            "مثال: таможня"
+            f"🎁 خوش آمدید! اشتراک Pro فعال است ({trial_days_left(uid)} روز باقی‌مانده).\n\n"
+            "از منوی زیر انتخاب کنید 👇",
+            reply_markup=main_menu(),
         )
     else:
         await message.answer(
             "⚠️ اشتراک Pro شما تمام شده است.\n"
             f"در نسخهٔ رایگان فقط {FREE_LIMIT} درخواست در روز مجاز است.\n\n"
-            "برای فعال‌سازی Pro: /pro"
+            "از منوی زیر انتخاب کنید 👇",
+            reply_markup=main_menu(),
         )
 
-@dp.message(F.text == "/status")
-async def status(message: Message):
+@dp.message(F.text == "📖 راهنما")
+async def help_btn(message: Message):
+    await message.answer(
+        "📖 راهنمای ربات\n\n"
+        "📚 دروس — درس‌های تجاری روسی با تلفظ فارسی\n"
+        "🔁 مرور — مرور کارت‌های گذشته (تکرار متباعد)\n"
+        "👤 مساعد — سؤال تجاری یا کلمهٔ روسی بفرستید\n"
+        "🎭 نقش — تمرین مکالمه با عميل/گمرک/شرکت حمل\n"
+        "📊 وضعیت — امتیاز، پیوستگی و نشان‌ها\n"
+        "🏆 مقام — جدول امتیازات\n"
+        "💎 Pro — اطلاعات اشتراک\n\n"
+        "همه چیز با دکمه‌هاست — نیازی به نوشتن دستور نیست."
+    )
+
+@dp.message(F.text == "📊 وضعیت")
+async def status_btn(message: Message):
     uid = message.from_user.id
     create_user(uid)
     xp, streak, badges, mastered = get_user_stats(uid)
     extra = ""
     if uid in role_sessions:
-        extra += "\n🎭 جلسهٔ نقش فعال — /end"
+        extra += "\n🎭 جلسهٔ نقش فعال"
     if uid in user_lessons:
-        extra += "\n📚 درس فعال — /cancel"
+        extra += "\n📚 درس فعال"
     header = f"✅ Pro — {trial_days_left(uid)} روز باقی" if is_pro(uid) else f"🆓 رایگان — {get_usage(uid)}/{FREE_LIMIT}"
-    await message.reply(
+    await message.answer(
         f"{header}\n"
         f"⭐️ XP: {xp}\n"
         f"🔥 پیوستگی: {streak} روز\n"
@@ -691,57 +681,36 @@ async def status(message: Message):
         f"{extra}"
     )
 
-@dp.message(F.text == "/pro")
-async def pro(message: Message):
-    uid = message.from_user.id
-    create_user(uid)
+@dp.message(F.text == "🏆 مقام")
+async def top_btn(message: Message):
+    rows = get_leaderboard(5)
+    if not rows:
+        await message.answer("هنوز کسی امتیاز نگرفته.")
+        return
+    out = "🏆 جدول امتیازات:\n\n"
+    medals = ["🥇", "🥈", "🥉", "4️⃣", "5️⃣"]
+    for i, (uid, name, xp, streak) in enumerate(rows):
+        display = name if name else f"User#{uid}"
+        out += f"{medals[i]} {display} — ⭐️ {xp} XP — 🔥 {streak}\n"
+    await message.answer(out)
+
+@dp.message(F.text == "💎 Pro")
+async def pro_btn(message: Message):
     await message.answer(
         "💎 اشتراک Pro:\n"
         "• دسترسی نامحدود به مساعد هوشمند\n"
         "• ۶ دستهٔ درس تجاری با تلفظ فارسی\n"
-        "• تکرار متباعد SM-2 و آزمون پس از درس\n"
-        "• محاکات با عميل روسي / موظف جمارك / شركت حمل\n"
-        "• لوحة الصدارة والتنافس\n\n"
+        "• تکرار متباعد و آزمون پس از هر درس\n"
+        "• محاکات با عميل/گمرک/شرکت حمل\n"
+        "• جدول امتیازات و نشان‌ها\n\n"
         "درگاه پرداخت به‌زودی اضافه می‌شود."
     )
 
-@dp.message(F.text == "/reset")
-async def reset_cmd(message: Message):
-    uid = message.from_user.id
-    chat_history.pop(uid, None)
-    await message.reply("🔄 حافظهٔ گفتگو پاک شد.")
-
-@dp.message(F.text == "/end")
-async def end_role(message: Message):
-    uid = message.from_user.id
-    if uid not in role_sessions:
-        await message.reply("⚠️ جلسهٔ فعالی ندارید. /role")
-        return
-    session = role_sessions.pop(uid)
-    if session["turns"] == 0:
-        await message.reply("جلسه بدون پاسخ پایان یافت.")
-        return
-    await message.reply("⏳ در حال تحلیل...")
-    feedback = await role_feedback(session)
-    await message.reply(feedback)
-
-@dp.message(F.text == "/cancel")
-async def cancel_cmd(message: Message):
-    uid = message.from_user.id
-    if uid in user_lessons:
-        user_lessons.pop(uid, None)
-        await message.reply("🚫 درس لغو شد.")
-    elif uid in role_sessions:
-        role_sessions.pop(uid, None)
-        await message.reply("🚫 جلسهٔ نقش لغو شد.")
-    else:
-        await message.reply("چیزی برای لغو نیست.")
-
-@dp.message(F.text == "/lessons")
-async def lessons_cmd(message: Message):
+@dp.message(F.text == "📚 دروس")
+async def lessons_btn(message: Message):
     uid = message.from_user.id
     if not is_pro(uid):
-        await message.reply("🔒 دروس فقط برای Pro. /pro")
+        await message.answer("🔒 دروس فقط برای Pro. 💎 Pro را بزنید.")
         return
     buttons = []
     for key, data in LESSONS_DATA.items():
@@ -749,15 +718,15 @@ async def lessons_cmd(message: Message):
     kb = InlineKeyboardMarkup(inline_keyboard=buttons)
     await message.answer("📚 دستهٔ درس را انتخاب کنید:", reply_markup=kb)
 
-@dp.message(F.text == "/review")
-async def review_cmd(message: Message):
+@dp.message(F.text == "🔁 مرور")
+async def review_btn(message: Message):
     uid = message.from_user.id
     if not is_pro(uid):
-        await message.reply("🔒 مرور فقط برای Pro. /pro")
+        await message.answer("🔒 مرور فقط برای Pro. 💎 Pro را بزنید.")
         return
     due = get_due_cards(uid, 10)
     if not due:
-        await message.reply("✅ هیچ کارتی برای مرور نیست. همه چیز تازه است!")
+        await message.answer("✅ هیچ کارتی برای مرور نیست. همه چیز تازه است!")
         return
     user_lessons[uid] = {
         "category": "review",
@@ -772,18 +741,43 @@ async def review_cmd(message: Message):
     }
     await show_card(message.answer, uid, due[0], user_lessons[uid])
 
-@dp.message(F.text == "/top")
-async def top_cmd(message: Message):
-    rows = get_leaderboard(5)
-    if not rows:
-        await message.reply("هنوز کسی امتیاز نگرفته.")
+@dp.message(F.text == "🎭 نقش")
+async def role_btn(message: Message):
+    uid = message.from_user.id
+    if not is_pro(uid):
+        await message.answer("🔒 فقط برای Pro. 💎 Pro را بزنید.")
         return
-    out = "🏆 لوحة الصدارة:\n\n"
-    medals = ["🥇", "🥈", "🥉", "4️⃣", "5️⃣"]
-    for i, (uid, name, xp, streak) in enumerate(rows):
-        display = name if name else f"User#{uid}"
-        out += f"{medals[i]} {display} — ⭐️ {xp} XP — 🔥 {streak}\n"
-    await message.reply(out)
+    if uid in role_sessions:
+        await message.answer("🎭 جلسهٔ فعال دارید. برای پایان دکمهٔ «🚪 پایان نقش» را بزنید.")
+        return
+    buttons = []
+    for k, v in ROLE_SCENARIOS.items():
+        buttons.append([InlineKeyboardButton(text=v["name"], callback_data=f"role:{k}")])
+    kb = InlineKeyboardMarkup(inline_keyboard=buttons)
+    await message.answer("🎭 سناریو را انتخاب کنید:", reply_markup=kb)
+
+@dp.message(F.text == "🚪 پایان نقش")
+async def role_end_btn(message: Message):
+    uid = message.from_user.id
+    if uid not in role_sessions:
+        await message.answer("⚠️ جلسهٔ فعالی ندارید.")
+        return
+    session = role_sessions.pop(uid)
+    if session["turns"] == 0:
+        await message.answer("جلسه بدون پاسخ پایان یافت.")
+        return
+    await message.answer("⏳ در حال تحلیل...")
+    feedback = await role_feedback(session)
+    await message.answer(feedback)
+
+@dp.message(F.text == "👤 مساعد")
+async def assistant_btn(message: Message):
+    await message.answer(
+        "👤 مساعد فعال است.\n\n"
+        "هر کلمه یا جملهٔ روسی بفرستید — ترجمه، تلفظ فارسی و توضیح می‌گیرید.\n"
+        "یا هر سؤال تجاری به فارسی بپرسید.\n\n"
+        "مثال: таможня"
+    )
 
 # ---------- Callback handlers ----------
 @dp.callback_query()
@@ -792,7 +786,6 @@ async def on_callback(callback: CallbackQuery):
     uid = callback.from_user.id
     data = callback.data or ""
 
-    # اختيار فئة
     if data.startswith("cat:"):
         category = data.split(":", 1)[1]
         if category not in LESSONS_DATA:
@@ -815,7 +808,13 @@ async def on_callback(callback: CallbackQuery):
         await show_card(callback.message.answer, uid, cards[0], user_lessons[uid])
         return
 
-    # تقييم بطاقة
+    if data.startswith("role:"):
+        sid = data.split(":", 1)[1]
+        if sid not in ROLE_SCENARIOS:
+            return
+        await role_start(uid, sid, callback.message)
+        return
+
     if data.startswith("r:"):
         parts = data.split(":")
         if len(parts) != 3:
@@ -823,7 +822,7 @@ async def on_callback(callback: CallbackQuery):
         card_id = int(parts[1])
         quality = int(parts[2])
         if uid not in user_lessons:
-            await callback.message.answer("⚠️ جلسه‌ای فعال نیست. /lessons")
+            await callback.message.answer("⚠️ جلسه‌ای فعال نیست.")
             return
         session = user_lessons[uid]
         if session["phase"] != "learn":
@@ -846,7 +845,6 @@ async def on_callback(callback: CallbackQuery):
             await show_card(callback.message.edit_text, uid, card_row, session)
         return
 
-    # إجابة اختبار
     if data.startswith("q:"):
         try:
             chosen = int(data.split(":")[1])
@@ -881,16 +879,12 @@ async def handle(message: Message):
     create_user(uid)
     text = message.text.strip()
 
-    if text == "/role" or text.startswith("/role "):
-        await role_command(uid, text, message)
-        return
-
     if uid in role_sessions:
         await role_turn(uid, text, message)
         return
 
     if uid in user_lessons:
-        await message.reply("📌 لطفاً از دکمه‌ها استفاده کنید یا /cancel")
+        await message.answer("📌 لطفاً از دکمه‌های بالا استفاده کنید.")
         return
 
     word = text.lower()
@@ -900,7 +894,7 @@ async def handle(message: Message):
             return
         used = get_usage(uid)
         if used >= FREE_LIMIT:
-            await message.reply(f"🔒 سهمیهٔ امروز تمام شد.\n/pro")
+            await message.reply("🔒 سهمیهٔ امروز تمام شد. 💎 Pro")
             return
         inc_usage(uid)
         await message.reply(f"🔊 تلفظ فارسی: {PRONUNCIATION[word]}\n🆓 باقی‌مانده: {FREE_LIMIT - used - 1}/{FREE_LIMIT}")
@@ -909,7 +903,7 @@ async def handle(message: Message):
     if not is_pro(uid):
         used = get_usage(uid)
         if used >= FREE_LIMIT:
-            await message.reply(f"🔒 سهمیهٔ امروز تمام شد.\n/pro")
+            await message.reply("🔒 سهمیهٔ امروز تمام شد. 💎 Pro")
             return
         inc_usage(uid)
 
