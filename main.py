@@ -26,7 +26,7 @@ client = AsyncOpenAI(
     base_url=OPENAI_BASE_URL if OPENAI_BASE_URL else None,
 )
 
-# ---------- القاموس السريع (نطق بالحروف الفارسية) ----------
+# ---------- القاموس السريع ----------
 PRONUNCIATION = {
     "таможня": "تاموجنيا (گمرک)",
     "декларация": "دِكلاراتسيا (اظهارنامه)",
@@ -40,7 +40,7 @@ PRONUNCIATION = {
     "отгрузка": "آتروگسكا (ارسال کالا)",
 }
 
-# ---------- تعليمات المساعد الشخصي ----------
+# ---------- تعليمات المساعد ----------
 SYSTEM_PROMPT = (
     "تو یک مرافق و مساعد شخصی برای تاجران ایرانی هستی که با شرکت‌های تولیدی و "
     "حمل و نقل بین‌المللی روسیه کار می‌کنند.\n"
@@ -173,7 +173,6 @@ def get_all_users():
 
 # ---------- إشعار التحديث التلقائي ----------
 def get_version_hash():
-    """بصمة محتوى main.py — تتغيّر تلقائيًا عند أي تعديل على الكود."""
     try:
         with open(__file__, "rb") as f:
             return hashlib.md5(f.read()).hexdigest()
@@ -181,23 +180,33 @@ def get_version_hash():
         return "unknown"
 
 async def broadcast_update(bot):
-    """يرسل إشعارًا لكل المستخدمين فقط إذا تغيّر الكود."""
+    # --- تصفير اختياري لمرة واحدة عبر متغير البيئة RESET_VERSION ---
+    if os.environ.get("RESET_VERSION", "").strip() and get_meta("reset_done") != "1":
+        set_meta("version_counter", "0")
+        set_meta("last_version", "")
+        set_meta("reset_done", "1")
+        print("[broadcast] version counter reset to 0 (one-time)")
+
     current = get_version_hash()
     last = get_meta("last_version")
     if last == current:
         return
+
     counter = int(get_meta("version_counter") or "0") + 1
     set_meta("version_counter", str(counter))
     set_meta("last_version", current)
+
+    version_str = f"1.0.{counter}"
     users = get_all_users()
     if not users:
-        print(f"[broadcast] v{counter} set (no users yet)")
+        print(f"[broadcast] v{version_str} set (no users yet)")
         return
+
     date_str = date.today().isoformat()
     msg = (
         f"📢 به‌روزرسانی جدید ربات\n"
         f"🗓 تاریخ: {date_str}\n"
-        f"🔖 نسخه: {counter}"
+        f"🔖 نسخه: {version_str}"
     )
     sent = 0
     for uid in users:
@@ -207,7 +216,7 @@ async def broadcast_update(bot):
             await asyncio.sleep(0.05)
         except Exception as e:
             print(f"[broadcast] failed {uid}: {e}")
-    print(f"[broadcast] v{counter} sent to {sent}/{len(users)}")
+    print(f"[broadcast] v{version_str} sent to {sent}/{len(users)}")
 
 # ---------- استدعاء المساعد ----------
 async def ask_ai(user_id: int, user_text: str) -> str:
