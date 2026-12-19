@@ -1,5 +1,6 @@
 # main.py
 import os
+import re
 import json
 import asyncio
 import sqlite3
@@ -88,7 +89,7 @@ PRONUNCIATION = {
     "отгрузка": "آتروگسكا (ارسال کالا)",
 }
 
-# ====================== الدروس (8 فئات) ======================
+# ====================== الدروس ======================
 LESSONS_DATA = {
     "factory": {
         "name": "🏭 کارخانه و تولید",
@@ -240,25 +241,46 @@ SYSTEM_PROMPT = (
     "همیشه به فارسی پاسخ بده."
 )
 
-# ====================== سيناريوهات محاكاة الأدوار (أسماء فارسية) ======================
+# ====================== سيناريوهات محاكاة الأدوار ======================
 ROLE_SCENARIOS = {
     "1": {
         "name": "🤝 مشتری روسی — چانه‌زنی روی قیمت",
-        "opening": "Здравствуйте! Я готов обсудить заказ. Какую цену вы предлагаете?",
+        "opening_ru": "Здравствуйте! Я готов обсудить заказ. Какую цену вы предлагаете?",
+        "opening_pron": "زْدراستْوویتیه! یا گاتوف اُبسودیتْ زاکاز. کاکویو تْسِنو وی پْرِدلاگایِتِه؟",
         "opening_fa": "سلام! آماده‌ام سفارش را بررسی کنم. چه قیمتی پیشنهاد می‌دهید؟",
+        "grammar_note": "«Какую цену» = چه قیمتی (حالت مفعولی)",
         "system": "You are a Russian business client negotiating. Speak ONLY Russian. 1-2 short sentences. Push back on price.",
+        "opening_suggestions": [
+            {"russian": "Я предлагаю сто долларов за штуку.", "pronunciation_fa": "یا پْرِدلاگایو استو دولارُف زا اشتوکو.", "translation_fa": "من صد دلار برای هر عدد پیشنهاد می‌دهم."},
+            {"russian": "Моя цена — сто двадцать долларов.", "pronunciation_fa": "مایا تْسِنا — استو دْواتْساتْ دولارُف.", "translation_fa": "قیمت من صد و بیست دلار است."},
+            {"russian": "Давайте обсудим условия.", "pronunciation_fa": "داوایْتِه اُبسودیم اُسلوویا.", "translation_fa": "بیایید شرایط را بررسی کنیم."},
+        ],
     },
     "2": {
         "name": "🛃 مأمور گمرک — بازرسی کالا",
-        "opening": "Добрый день. Покажите документы на груз.",
+        "opening_ru": "Добрый день. Покажите документы на груз.",
+        "opening_pron": "دوبری دِینْ. پاکاژیتِه داکومِنتی نا گروز.",
         "opening_fa": "روز بخیر. مدارک محموله را نشان دهید.",
+        "grammar_note": "«Покажите» = نشان دهید (امر مؤدبانه)",
         "system": "You are a Russian customs officer. Formal. Speak ONLY Russian. Ask about HS code, invoice, weight.",
+        "opening_suggestions": [
+            {"russian": "Вот документы. Вот инвойс.", "pronunciation_fa": "وُت داکومِنتی. وُت اینوُیس.", "translation_fa": "این مدارک. این فاکتور."},
+            {"russian": "Вот таможенная декларация.", "pronunciation_fa": "وُت تاموجِنایا دِکلاراتسیا.", "translation_fa": "این اظهارنامهٔ گمرکی."},
+            {"russian": "Вот сертификат соответствия.", "pronunciation_fa": "وُت سِرتیفیکات ساُتْوِتْستْویا.", "translation_fa": "این گواهی انطباق."},
+        ],
     },
     "3": {
         "name": "🚢 شرکت حمل و نقل — تأیید بارنامه",
-        "opening": "Здравствуйте! Подтвердите данные коносамента.",
+        "opening_ru": "Здравствуйте! Подтвердите данные коносамента.",
+        "opening_pron": "زْدراستْوویتیه! پادتْوِردیتِه دانّیه کونوسامِنتا.",
         "opening_fa": "سلام! اطلاعات بارنامه را تأیید کنید.",
+        "grammar_note": "«Подтвердите» = تأیید کنید (امر مؤدبانه)",
         "system": "You are a Russian shipping agent. Speak ONLY Russian. Ask about container, weight, port, ETA.",
+        "opening_suggestions": [
+            {"russian": "Да, всё верно.", "pronunciation_fa": "دا، فْسیو وِرنا.", "translation_fa": "بله، همه درست است."},
+            {"russian": "Номер контейнера — ABC۱۲۳.", "pronunciation_fa": "نُمِر کانتِینِرا — ABC۱۲۳.", "translation_fa": "شمارهٔ کانتینر ABC۱۲۳ است."},
+            {"russian": "Вес брутто — две тысячи килограмм.", "pronunciation_fa": "وِس بروتا — دْوِه تیسیاچی کیلوگرام.", "translation_fa": "وزن ناخالص دو هزار کیلوگرم است."},
+        ],
     },
 }
 
@@ -359,7 +381,6 @@ def srs_update(user_id, card_id, quality):
             card = FSRSCard()
     else:
         card = FSRSCard()
-
     rating_map = {0: Rating.Again, 3: Rating.Hard, 4: Rating.Good, 5: Rating.Easy}
     rating = rating_map.get(quality, Rating.Good)
     try:
@@ -367,7 +388,6 @@ def srs_update(user_id, card_id, quality):
     except Exception:
         pass
     due = card.due.isoformat() if hasattr(card, "due") and card.due else (datetime.now() + timedelta(days=1)).isoformat()
-
     c.execute("""INSERT INTO user_cards (user_id, card_id, fsrs_json, next_review, repetitions)
         VALUES (?, ?, ?, ?, 1)
         ON CONFLICT(user_id, card_id) DO UPDATE SET
@@ -664,7 +684,108 @@ async def ask_ai(user_id, user_text):
             continue
     return f"⚠️ همهٔ ارائه‌دهندگان در دسترس نیستند. آخرین خطا: {last_err}"
 
-# ====================== محاكاة الأدوار ======================
+# ====================== محاكاة الأدوار - التنسيق ======================
+def format_role_message(header, data):
+    out = f"{header}\n\n"
+    out += f"🇷🇺 {data['russian']}\n"
+    out += f"🔊 {data['pronunciation_fa']}\n"
+    out += f"📚 {data['translation_fa']}\n"
+    if data.get("grammar_note"):
+        out += f"📐 {data['grammar_note']}\n"
+    return out
+
+def format_suggestions(suggestions):
+    out = "💡 پاسخ پیشنهادی (روی دکمه بزنید یا خودتان به روسی بنویسید):\n\n"
+    for i, s in enumerate(suggestions, 1):
+        out += f"{i}️⃣ {s['translation_fa']}\n"
+        out += f"   🇷🇺 {s['russian']}\n"
+        out += f"   🔊 {s['pronunciation_fa']}\n\n"
+    return out
+
+def suggestions_keyboard(suggestions):
+    buttons = []
+    for i, s in enumerate(suggestions):
+        label = s["translation_fa"][:35]
+        if len(s["translation_fa"]) > 35:
+            label += "…"
+        buttons.append([InlineKeyboardButton(text=f"{i+1}. {label}", callback_data=f"rs:{i}")])
+    return InlineKeyboardMarkup(inline_keyboard=buttons)
+
+# ====================== محاكاة الأدوار - LLM JSON ======================
+def extract_json(text):
+    if not text:
+        return None
+    try:
+        return json.loads(text)
+    except Exception:
+        pass
+    cleaned = text.strip()
+    if cleaned.startswith("```"):
+        cleaned = re.sub(r"^```(?:json)?\s*", "", cleaned)
+        cleaned = re.sub(r"\s*```$", "", cleaned)
+        try:
+            return json.loads(cleaned)
+        except Exception:
+            pass
+    start = text.find("{")
+    end = text.rfind("}")
+    if start >= 0 and end > start:
+        try:
+            return json.loads(text[start:end+1])
+        except Exception:
+            pass
+    return None
+
+def validate_role_data(data):
+    if not isinstance(data, dict):
+        return False
+    for k in ("russian", "pronunciation_fa", "translation_fa"):
+        if k not in data or not isinstance(data[k], str) or not data[k].strip():
+            return False
+    if "suggestions" in data and data["suggestions"]:
+        if not isinstance(data["suggestions"], list):
+            data["suggestions"] = []
+        else:
+            valid = []
+            for s in data["suggestions"]:
+                if isinstance(s, dict) and all(k in s and isinstance(s[k], str) and s[k].strip() for k in ("russian", "pronunciation_fa", "translation_fa")):
+                    valid.append(s)
+            data["suggestions"] = valid[:3]
+    else:
+        data["suggestions"] = []
+    return True
+
+async def call_role_ai_json(scenario_system, history):
+    json_prompt = (
+        f"{scenario_system}\n\n"
+        "CRITICAL RULES:\n"
+        "- Reply as the character ONLY in Russian (in 'russian' field).\n"
+        "- 'pronunciation_fa': Russian pronunciation written in PERSIAN letters (NOT Cyrillic, NOT Latin).\n"
+        "- 'translation_fa': Persian translation, pure Persian, avoid Arabic words.\n"
+        "- 'grammar_note': short Persian note about one grammar point in the Russian sentence (optional).\n"
+        "- 'suggestions': array of 3 realistic responses the Iranian trader can say next.\n"
+        "  Each: {'russian':'...','pronunciation_fa':'...','translation_fa':'...'}\n"
+        "- Return ONLY valid JSON, no markdown, no explanation.\n\n"
+        "Format:\n"
+        '{"russian":"...","pronunciation_fa":"...","translation_fa":"...","grammar_note":"...","suggestions":[{"russian":"...","pronunciation_fa":"...","translation_fa":"..."}, ...]}'
+    )
+    messages = [{"role": "system", "content": json_prompt}] + history[-10:]
+    for prov in LLM_PROVIDERS:
+        try:
+            resp = await prov["client"].chat.completions.create(
+                model=prov["model"],
+                messages=messages,
+                temperature=0.5,
+                max_tokens=1200,
+            )
+            data = extract_json(resp.choices[0].message.content)
+            if data and validate_role_data(data):
+                return data
+        except Exception as e:
+            print(f"[role_json] {prov['name']} fail: {e}")
+    return None
+
+# ====================== محاكاة الأدوار - التنفيذ ======================
 async def role_start(uid, scenario_id, message):
     if not is_pro(uid):
         await message.answer("🔒 این ویژگی فقط برای اشتراک Pro فعال است.\n💎 /pro")
@@ -673,48 +794,80 @@ async def role_start(uid, scenario_id, message):
         await message.answer("⚠️ یک جلسهٔ فعال دارید. ابتدا آن را پایان دهید.")
         return
     sc = ROLE_SCENARIOS[scenario_id]
-    role_sessions[uid] = {"scenario": scenario_id, "history": [{"role": "assistant", "content": sc["opening"]}], "turns": 0, "user_msgs": []}
-    await message.answer(
-        f"🎭 {sc['name']}\n\n"
-        f"👤 {sc['opening_fa']}\n🇷🇺 {sc['opening']}\n\n"
-        "پاسخ خود را به روسی بنویسید.\n"
-        "برای پایان دکمهٔ «🚪 پایان نقش» را بزنید."
-    )
+    role_sessions[uid] = {
+        "scenario": scenario_id,
+        "history": [{"role": "assistant", "content": sc["opening_ru"]}],
+        "turns": 0,
+        "user_msgs": [],
+        "suggestions": sc["opening_suggestions"],
+    }
+    opening_data = {
+        "russian": sc["opening_ru"],
+        "pronunciation_fa": sc["opening_pron"],
+        "translation_fa": sc["opening_fa"],
+        "grammar_note": sc.get("grammar_note", ""),
+    }
+    text = format_role_message(f"🎭 {sc['name']} — نوبت ۱", opening_data)
+    text += "\n" + format_suggestions(sc["opening_suggestions"])
+    text += "📌 روی دکمه بزنید یا به روسی بنویسید. /end برای بازخورد."
+    kb = suggestions_keyboard(sc["opening_suggestions"])
+    await message.answer(text, reply_markup=kb)
 
-async def role_turn(uid, text, message):
+async def role_turn(uid, message, user_text=None, suggestion=None):
     session = role_sessions[uid]
     sc = ROLE_SCENARIOS[session["scenario"]]
     if session["turns"] >= MAX_ROLE_TURNS:
-        await message.reply("⚠️ حداکثر نوبت رسید. دکمهٔ «🚪 پایان نقش» را بزنید.")
+        await message.reply("⚠️ حداکثر نوبت رسید. «🚪 پایان نقش» را بزنید.")
         return
-    session["history"].append({"role": "user", "content": text})
-    session["user_msgs"].append(text)
-    messages = [{"role": "system", "content": sc["system"]}] + session["history"][-12:]
-    reply = None
-    for prov in LLM_PROVIDERS:
-        try:
-            response = await prov["client"].chat.completions.create(
-                model=prov["model"], messages=messages, temperature=0.7, max_tokens=200
-            )
-            reply = response.choices[0].message.content.strip()
-            break
-        except Exception:
-            continue
-    if not reply:
-        await message.reply("⚠️ خطا در ارتباط با مدل.")
+    if suggestion:
+        await message.answer(
+            f"👤 شما گفتید:\n"
+            f"🇷🇺 {suggestion['russian']}\n"
+            f"🔊 {suggestion['pronunciation_fa']}\n"
+            f"📚 {suggestion['translation_fa']}"
+        )
+        user_text = suggestion["russian"]
+    else:
+        await message.answer(f"👤 شما گفتید:\n🇷🇺 {user_text}")
+    session["history"].append({"role": "user", "content": user_text})
+    session["user_msgs"].append(user_text)
+    data = await call_role_ai_json(sc["system"], session["history"])
+    if not data:
+        await message.reply("⚠️ خطا در پاسخ مدل. دوباره تلاش کنید.")
         return
-    session["history"].append({"role": "assistant", "content": reply})
+    session["history"].append({"role": "assistant", "content": data["russian"]})
     session["turns"] += 1
-    await message.reply(f"🇷🇺 {reply}\n─────\nنوبت {session['turns']}/{MAX_ROLE_TURNS}")
+    session["suggestions"] = data.get("suggestions", [])
+    turn_num = session["turns"] + 1
+    text = format_role_message(f"🎭 {sc['name']} — نوبت {turn_num}", data)
+    if session["suggestions"]:
+        text += "\n" + format_suggestions(session["suggestions"])
+    text += f"📌 نوبت {session['turns']}/{MAX_ROLE_TURNS} — /end برای بازخورد."
+    kb = suggestions_keyboard(session["suggestions"]) if session["suggestions"] else None
+    if kb:
+        await message.answer(text, reply_markup=kb)
+    else:
+        await message.answer(text)
 
 async def role_feedback(session):
     sc = ROLE_SCENARIOS[session["scenario"]]
     transcript = "\n".join([f"- {m}" for m in session["user_msgs"]])
-    prompt = f"مدرس زبان روسی هستید. پاسخ‌های کارآموز در «{sc['name']}»:\n\n{transcript}\n\nبازخورد کوتاه (۶ خط) به فارسی خالص بنویسید:\n✅ نقاط قوت\n⚠️ اشتباهات\n💡 پیشنهاد"
+    prompt = (
+        f"You are a Russian teacher. The student practiced the scenario «{sc['name']}». "
+        f"Their answers:\n\n{transcript}\n\n"
+        "Give short feedback in PERSIAN (pure Persian, avoid Arabic), max 6 lines:\n"
+        "✅ نقاط قوت\n"
+        "⚠️ اشتباهات\n"
+        "💡 پیشنهاد بهبود\n"
+        "Also mention pronunciation tips if relevant."
+    )
     for prov in LLM_PROVIDERS:
         try:
             response = await prov["client"].chat.completions.create(
-                model=prov["model"], messages=[{"role": "user", "content": prompt}], temperature=0.3, max_tokens=400
+                model=prov["model"],
+                messages=[{"role": "user", "content": prompt}],
+                temperature=0.3,
+                max_tokens=400,
             )
             return "📊 بازخورد جلسه:\n\n" + response.choices[0].message.content.strip()
         except Exception:
@@ -978,7 +1131,7 @@ async def help_btn(message: Message):
         "📚 دروس — ۸ دستهٔ تجاری با تلفظ فارسی و صوت\n"
         "🔁 مرور — مرور کارت‌ها با الگوریتم FSRS\n"
         "👤 مساعد — سؤال تجاری یا کلمهٔ روسی\n"
-        "🎭 نقش — مکالمه با مشتری/گمرک/شرکت حمل\n"
+        "🎭 نقش — تمرین مکالمه با راهنمای کامل (تلفظ + ترجمه + پاسخ پیشنهادی)\n"
         "📊 وضعیت — امتیاز و نشان‌ها\n"
         "🏆 مقام — جدول امتیازات\n"
         "📝 تعیین سطح — آزمون ۵ سؤالی\n"
@@ -1028,7 +1181,7 @@ async def pro_btn(message: Message):
         "• مساعد هوشمند نامحدود\n"
         "• ۸ دستهٔ درس تجاری + صوت\n"
         "• مرور FSRS + آزمون\n"
-        "• مکالمه با مشتری/گمرک/شرکت حمل\n"
+        "• مکالمه با مشتری/گمرک/شرکت حمل (با تلفظ و پاسخ پیشنهادی)\n"
         "• تمرین تلفظ با هوش مصنوعی\n"
         "• آزمون تعیین سطح\n\n"
         "درگاه پرداخت به‌زودی."
@@ -1098,6 +1251,10 @@ async def role_end_btn(message: Message):
     feedback = await role_feedback(session)
     await message.answer(feedback)
 
+@dp.message(F.text == "/end")
+async def end_cmd(message: Message):
+    await role_end_btn(message)
+
 @dp.message(F.text == "👤 مساعد")
 async def assistant_btn(message: Message):
     await message.answer(
@@ -1156,6 +1313,20 @@ async def on_callback(callback: CallbackQuery):
         if sid not in ROLE_SCENARIOS:
             return
         await role_start(uid, sid, callback.message)
+        return
+
+    if data.startswith("rs:"):
+        try:
+            idx = int(data.split(":")[1])
+        except Exception:
+            return
+        if uid not in role_sessions:
+            return
+        session = role_sessions[uid]
+        suggestions = session.get("suggestions", [])
+        if idx >= len(suggestions):
+            return
+        await role_turn(uid, callback.message, suggestion=suggestions[idx])
         return
 
     if data.startswith("tts:"):
@@ -1233,11 +1404,9 @@ async def handle_voice(message: Message):
             await message.reply("🔒 سهمیهٔ امروز تمام شد. 💎 Pro")
             return
         inc_usage(uid)
-
     if uid in pronunciation_sessions:
         await pronunciation_check(uid, message, message.voice)
         return
-
     text = await transcribe_voice(message.voice, language="ru")
     if not text:
         await message.reply("⚠️ نتوانستم صدا را بشنوم. دوباره تلاش کنید.")
@@ -1259,7 +1428,7 @@ async def handle(message: Message):
         return
 
     if uid in role_sessions:
-        await role_turn(uid, text, message)
+        await role_turn(uid, message, user_text=text)
         return
 
     if uid in user_lessons:
