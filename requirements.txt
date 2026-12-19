@@ -1,0 +1,2 @@
+# requirements.txt
+baleropy>=0.3.6
