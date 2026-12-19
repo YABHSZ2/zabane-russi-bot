@@ -2,6 +2,7 @@
 import os
 import asyncio
 import sqlite3
+import hashlib
 from datetime import datetime, timedelta, date
 from baleropy import Bot, Dispatcher, F
 from baleropy.filters import CommandStart
@@ -81,6 +82,12 @@ def init_db():
             PRIMARY KEY (user_id, day)
         )
     """)
+    c.execute("""
+        CREATE TABLE IF NOT EXISTS meta (
+            key TEXT PRIMARY KEY,
+            value TEXT
+        )
+    """)
     conn.commit()
     conn.close()
 
@@ -141,6 +148,67 @@ def inc_usage(user_id):
     conn.commit()
     conn.close()
 
+def get_meta(key):
+    conn = sqlite3.connect(DB_PATH)
+    c = conn.cursor()
+    c.execute("SELECT value FROM meta WHERE key = ?", (key,))
+    row = c.fetchone()
+    conn.close()
+    return row[0] if row else None
+
+def set_meta(key, value):
+    conn = sqlite3.connect(DB_PATH)
+    c = conn.cursor()
+    c.execute("INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)", (key, value))
+    conn.commit()
+    conn.close()
+
+def get_all_users():
+    conn = sqlite3.connect(DB_PATH)
+    c = conn.cursor()
+    c.execute("SELECT user_id FROM users")
+    rows = c.fetchall()
+    conn.close()
+    return [r[0] for r in rows]
+
+# ---------- إشعار التحديث التلقائي ----------
+def get_version_hash():
+    """بصمة محتوى main.py — تتغيّر تلقائيًا عند أي تعديل على الكود."""
+    try:
+        with open(__file__, "rb") as f:
+            return hashlib.md5(f.read()).hexdigest()
+    except Exception:
+        return "unknown"
+
+async def broadcast_update(bot):
+    """يرسل إشعارًا لكل المستخدمين فقط إذا تغيّر الكود."""
+    current = get_version_hash()
+    last = get_meta("last_version")
+    if last == current:
+        return
+    counter = int(get_meta("version_counter") or "0") + 1
+    set_meta("version_counter", str(counter))
+    set_meta("last_version", current)
+    users = get_all_users()
+    if not users:
+        print(f"[broadcast] v{counter} set (no users yet)")
+        return
+    date_str = date.today().isoformat()
+    msg = (
+        f"📢 به‌روزرسانی جدید ربات\n"
+        f"🗓 تاریخ: {date_str}\n"
+        f"🔖 نسخه: {counter}"
+    )
+    sent = 0
+    for uid in users:
+        try:
+            await bot.send_message(chat_id=uid, text=msg)
+            sent += 1
+            await asyncio.sleep(0.05)
+        except Exception as e:
+            print(f"[broadcast] failed {uid}: {e}")
+    print(f"[broadcast] v{counter} sent to {sent}/{len(users)}")
+
 # ---------- استدعاء المساعد ----------
 async def ask_ai(user_id: int, user_text: str) -> str:
     if not GEMINI_API_KEY:
@@ -182,8 +250,7 @@ async def start(message: Message):
             "🤖 من مرافق و مساعد شخصی شما هستم.\n"
             "هر کلمه یا جملهٔ روسی بفرستید — ترجمه، تلفظ فارسی و توضیح می‌گیرید.\n"
             "یا هر سؤال تجاری به فارسی بپرسید.\n\n"
-            "مثال: таможня\n\n"
-            "دستورها: /status  /pro  /reset"
+            "مثال: таможня"
         )
     else:
         await message.answer(
@@ -226,7 +293,6 @@ async def handle(message: Message):
     text = message.text.strip()
     word = text.lower()
 
-    # 1) قاموس سریع (كلمات روسية موجودة)
     if word in PRONUNCIATION:
         if is_pro(uid):
             await message.reply(f"🔊 تلفظ فارسی: {PRONUNCIATION[word]}")
@@ -244,7 +310,6 @@ async def handle(message: Message):
         )
         return
 
-    # 2) المساعد الذكي (Gemini 3.5 Flash)
     if not is_pro(uid):
         used = get_usage(uid)
         if used >= FREE_LIMIT:
@@ -258,7 +323,12 @@ async def handle(message: Message):
     reply = await ask_ai(uid, text)
     await message.reply(reply)
 
-if __name__ == "__main__":
+async def run():
     os.makedirs(os.path.dirname(DB_PATH), exist_ok=True)
     init_db()
-    asyncio.run(dp.start_polling(Bot(TOKEN), skip_updates=True))
+    bot = Bot(TOKEN)
+    await broadcast_update(bot)
+    await dp.start_polling(bot, skip_updates=True)
+
+if __name__ == "__main__":
+    asyncio.run(run())
