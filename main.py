@@ -38,6 +38,23 @@ ASR_ENABLED = os.environ.get("ASR_ENABLED", "true").lower() == "true"
 # ====================== بيانات الدفع ======================
 BANK_CARD = "5894631208560128"
 BANK_NAME = "بانک رفاه به نام کریمی"
+PRICE_MAIN = "۱,۰۰۰,۰۰۰ تومان"
+PRICE_DISCOUNTED = "۵۰۰,۰۰۰ تومان"
+DISCOUNT_PERCENT = "۵۰٪"
+
+# ====================== متن خوش‌آمدگویی ======================
+WELCOME_TEXT = (
+    "🎉 به ربات زبان روسی تجاری خوش آمدید! 🇷🇺\n\n"
+    "🤖 همراه و دستیار شخصی شما برای یادگیری روسی در حوزهٔ تجارت، تولید، گمرک، حمل و نقل و مذاکره.\n\n"
+    "✨ در انتظار شما:\n"
+    "📚 هشت دستهٔ درس تجاری\n"
+    "🔊 تلفظ فارسی و صوتی\n"
+    "🎭 تمرین مکالمه با مشتری، گمرک و شرکت حمل\n"
+    "📝 آزمون تعیین سطح و تمرین تلفظ\n"
+    "🏆 امتیاز، نشان و جدول قهرمانان\n\n"
+    "🎁 سه روز Pro رایگان و خودکار!\n\n"
+    "🌐 https://ble.ir/ZabaneRussiBot"
+)
 
 bot = Bot(TOKEN)
 
@@ -1093,11 +1110,15 @@ async def pronunciation_check(uid, message, voice):
 # ====================== الدفع - زر النسخ ======================
 def pro_payment_text():
     return (
-        "💎 اشتراک Pro:\n"
+        "💎 اشتراک Pro — ماهانه\n\n"
+        f"💰 قیمت اصلی: {PRICE_MAIN}\n"
+        f"🎉 با تخفیف {DISCOUNT_PERCENT}: {PRICE_DISCOUNTED}\n"
+        "📅 اعتبار: یک ماه کامل\n\n"
+        "✨ امکانات:\n"
         "• مساعد هوشمند نامحدود\n"
         "• ۸ دستهٔ درس تجاری + صوت\n"
         "• مرور FSRS + آزمون\n"
-        "• مکالمه با مشتری/گمرک/شرکت حمل (با تلفظ و پاسخ پیشنهادی)\n"
+        "• مکالمه با مشتری/گمرک/شرکت حمل\n"
         "• تمرین تلفظ با هوش مصنوعی\n"
         "• آزمون تعیین سطح\n\n"
         "💳 پرداخت:\n"
@@ -1108,7 +1129,6 @@ def pro_payment_text():
 
 async def send_pro_payment(message):
     text = pro_payment_text()
-    # محاولة copy_text (نسخه‌های جدید API) أولاً
     try:
         kb = InlineKeyboardMarkup(inline_keyboard=[
             [InlineKeyboardButton(
@@ -1120,7 +1140,6 @@ async def send_pro_payment(message):
         return
     except Exception as e:
         print(f"[bank] copy_text send failed: {e}")
-    # fallback: callback
     try:
         kb = InlineKeyboardMarkup(inline_keyboard=[
             [InlineKeyboardButton(
@@ -1130,7 +1149,6 @@ async def send_pro_payment(message):
         ])
         await message.answer(text, parse_mode="HTML", reply_markup=kb)
     except Exception as e:
-        # آخرین fallback: بدون HTML
         print(f"[bank] HTML send failed: {e}")
         kb = InlineKeyboardMarkup(inline_keyboard=[
             [InlineKeyboardButton(
@@ -1165,18 +1183,18 @@ async def start(message: Message):
     except Exception:
         pass
     if is_pro(uid):
-        await message.answer(
-            f"🎁 خوش آمدید! اشتراک Pro فعال است ({trial_days_left(uid)} روز باقی‌مانده).\n\n"
-            "از منوی زیر انتخاب کنید 👇",
-            reply_markup=main_menu(),
+        text = (
+            WELCOME_TEXT
+            + f"\n\n🎁 اشتراک Pro فعال است ({trial_days_left(uid)} روز باقی‌مانده)."
+            + "\n\n👇 از منوی زیر شروع کنید."
         )
     else:
-        await message.answer(
-            "⚠️ اشتراک Pro شما تمام شده است.\n"
-            f"در نسخهٔ رایگان فقط {FREE_LIMIT} درخواست در روز مجاز است.\n\n"
-            "از منوی زیر انتخاب کنید 👇",
-            reply_markup=main_menu(),
+        text = (
+            WELCOME_TEXT
+            + f"\n\n⚠️ اشتراک Pro تمام شده. در نسخهٔ رایگان فقط {FREE_LIMIT} درخواست در روز."
+            + "\n\n👇 از منوی زیر شروع کنید."
         )
+    await message.answer(text, reply_markup=main_menu())
 
 @dp.message(F.text == "📖 راهنما")
 async def help_btn(message: Message):
@@ -1190,7 +1208,8 @@ async def help_btn(message: Message):
         "🏆 مقام — جدول امتیازات\n"
         "📝 تعیین سطح — آزمون ۵ سؤالی\n"
         "🎤 تمرین تلفظ — ضبط صدا و مقایسه\n"
-        "💎 Pro — اطلاعات اشتراک و پرداخت"
+        "💎 Pro — اطلاعات اشتراک و پرداخت\n\n"
+        "🌐 https://ble.ir/ZabaneRussiBot"
     )
 
 @dp.message(F.text == "📊 وضعیت")
