@@ -35,6 +35,10 @@ OPENAI_BASE_URL = os.environ.get(
 TTS_ENABLED = os.environ.get("TTS_ENABLED", "true").lower() == "true"
 ASR_ENABLED = os.environ.get("ASR_ENABLED", "true").lower() == "true"
 
+# ====================== بيانات الدفع ======================
+BANK_CARD = "5894631208560128"
+BANK_NAME = "بانک رفاه به نام کریمی"
+
 bot = Bot(TOKEN)
 
 # ====================== LLM متعدد المزوّدين ======================
@@ -1086,6 +1090,56 @@ async def pronunciation_check(uid, message, voice):
         f"⭐️ +{xp} XP"
     )
 
+# ====================== الدفع - زر النسخ ======================
+def pro_payment_text():
+    return (
+        "💎 اشتراک Pro:\n"
+        "• مساعد هوشمند نامحدود\n"
+        "• ۸ دستهٔ درس تجاری + صوت\n"
+        "• مرور FSRS + آزمون\n"
+        "• مکالمه با مشتری/گمرک/شرکت حمل (با تلفظ و پاسخ پیشنهادی)\n"
+        "• تمرین تلفظ با هوش مصنوعی\n"
+        "• آزمون تعیین سطح\n\n"
+        "💳 پرداخت:\n"
+        f"شماره کارت:\n<code>{BANK_CARD}</code>\n\n"
+        f"🏦 {BANK_NAME}\n\n"
+        "پس از واریز، رسید را برای پشتیبانی ارسال کنید."
+    )
+
+async def send_pro_payment(message):
+    text = pro_payment_text()
+    # محاولة copy_text (نسخه‌های جدید API) أولاً
+    try:
+        kb = InlineKeyboardMarkup(inline_keyboard=[
+            [InlineKeyboardButton(
+                text="📋 کپی شماره کارت",
+                copy_text={"text": BANK_CARD}
+            )]
+        ])
+        await message.answer(text, parse_mode="HTML", reply_markup=kb)
+        return
+    except Exception as e:
+        print(f"[bank] copy_text send failed: {e}")
+    # fallback: callback
+    try:
+        kb = InlineKeyboardMarkup(inline_keyboard=[
+            [InlineKeyboardButton(
+                text="📋 کپی شماره کارت",
+                callback_data="copy_bank"
+            )]
+        ])
+        await message.answer(text, parse_mode="HTML", reply_markup=kb)
+    except Exception as e:
+        # آخرین fallback: بدون HTML
+        print(f"[bank] HTML send failed: {e}")
+        kb = InlineKeyboardMarkup(inline_keyboard=[
+            [InlineKeyboardButton(
+                text="📋 کپی شماره کارت",
+                callback_data="copy_bank"
+            )]
+        ])
+        await message.answer(text, reply_markup=kb)
+
 # ====================== قائمة الأزرار ======================
 def main_menu():
     return ReplyKeyboardMarkup(
@@ -1136,7 +1190,7 @@ async def help_btn(message: Message):
         "🏆 مقام — جدول امتیازات\n"
         "📝 تعیین سطح — آزمون ۵ سؤالی\n"
         "🎤 تمرین تلفظ — ضبط صدا و مقایسه\n"
-        "💎 Pro — اطلاعات اشتراک"
+        "💎 Pro — اطلاعات اشتراک و پرداخت"
     )
 
 @dp.message(F.text == "📊 وضعیت")
@@ -1176,22 +1230,13 @@ async def top_btn(message: Message):
 
 @dp.message(F.text == "💎 Pro")
 async def pro_btn(message: Message):
-    await message.answer(
-        "💎 اشتراک Pro:\n"
-        "• مساعد هوشمند نامحدود\n"
-        "• ۸ دستهٔ درس تجاری + صوت\n"
-        "• مرور FSRS + آزمون\n"
-        "• مکالمه با مشتری/گمرک/شرکت حمل (با تلفظ و پاسخ پیشنهادی)\n"
-        "• تمرین تلفظ با هوش مصنوعی\n"
-        "• آزمون تعیین سطح\n\n"
-        "درگاه پرداخت به‌زودی."
-    )
+    await send_pro_payment(message)
 
 @dp.message(F.text == "📚 دروس")
 async def lessons_btn(message: Message):
     uid = message.from_user.id
     if not is_pro(uid):
-        await message.answer("🔒 دروس فقط برای Pro.")
+        await message.answer("🔒 دروس فقط برای Pro. دکمهٔ «💎 Pro» را بزنید.")
         return
     buttons = []
     for key, data in LESSONS_DATA.items():
@@ -1203,7 +1248,7 @@ async def lessons_btn(message: Message):
 async def review_btn(message: Message):
     uid = message.from_user.id
     if not is_pro(uid):
-        await message.answer("🔒 مرور فقط برای Pro.")
+        await message.answer("🔒 مرور فقط برای Pro. دکمهٔ «💎 Pro» را بزنید.")
         return
     due = get_due_cards(uid, 10)
     if not due:
@@ -1226,7 +1271,7 @@ async def review_btn(message: Message):
 async def role_btn(message: Message):
     uid = message.from_user.id
     if not is_pro(uid):
-        await message.answer("🔒 فقط برای Pro.")
+        await message.answer("🔒 فقط برای Pro. دکمهٔ «💎 Pro» را بزنید.")
         return
     if uid in role_sessions:
         await message.answer("🎭 جلسهٔ فعال دارید. «🚪 پایان نقش» را بزنید.")
@@ -1250,10 +1295,6 @@ async def role_end_btn(message: Message):
     await message.answer("⏳ در حال تحلیل...")
     feedback = await role_feedback(session)
     await message.answer(feedback)
-
-@dp.message(F.text == "/end")
-async def end_cmd(message: Message):
-    await role_end_btn(message)
 
 @dp.message(F.text == "👤 مساعد")
 async def assistant_btn(message: Message):
@@ -1285,6 +1326,20 @@ async def on_callback(callback: CallbackQuery):
     await callback.answer()
     uid = callback.from_user.id
     data = callback.data or ""
+
+    if data == "copy_bank":
+        try:
+            await callback.message.answer(
+                f"<code>{BANK_CARD}</code>\n\n"
+                "روی شماره بزنید و نگه دارید تا کپی شود.",
+                parse_mode="HTML",
+            )
+        except Exception:
+            await callback.message.answer(
+                f"{BANK_CARD}\n\n"
+                "روی شماره بزنید و نگه دارید تا کپی شود."
+            )
+        return
 
     if data.startswith("cat:"):
         category = data.split(":", 1)[1]
@@ -1470,7 +1525,15 @@ async def status_cmd(message: Message):
 
 @dp.message(F.text == "/pro")
 async def pro_cmd(message: Message):
-    await pro_btn(message)
+    await send_pro_payment(message)
+
+@dp.message(F.text == "/pay")
+async def pay_cmd(message: Message):
+    await send_pro_payment(message)
+
+@dp.message(F.text == "/end")
+async def end_cmd(message: Message):
+    await role_end_btn(message)
 
 @dp.message(F.text == "/reset")
 async def reset_cmd(message: Message):
