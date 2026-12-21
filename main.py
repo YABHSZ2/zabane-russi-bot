@@ -44,8 +44,8 @@ DISCOUNT_PERCENT = "۵۰٪"
 
 # ====================== متن خوش‌آمدگویی ======================
 WELCOME_TEXT = (
-    "🎉 به ربات زبان روسی تجاری خوش آمدید! 🇷🇺\n\n"
-    "🤖 همراه و دستیار شخصی شما برای یادگیری روسی در حوزهٔ تجارت، تولید، گمرک، حمل و نقل و مذاکره.\n\n"
+    "🎉 به ربات زبان انگلیسی تجاری خوش آمدید! 🇬🇧\n\n"
+    "🤖 همراه و دستیار شخصی شما برای یادگیری انگلیسی در حوزهٔ تجارت، تولید، گمرک، حمل و نقل و مذاکره.\n\n"
     "✨ در انتظار شما:\n"
     "📚 هشت دستهٔ درس تجاری\n"
     "🔊 تلفظ فارسی و صوتی\n"
@@ -96,18 +96,18 @@ groq_client = (
     if GROQ_API_KEY else None
 )
 
-# ====================== القاموس السريع ======================
+# ====================== القاموس السريع (إنجليزي → تلفظ فارسي) ======================
 PRONUNCIATION = {
-    "таможня": "تاموجنيا (گمرک)",
-    "декларация": "دِكلاراتسيا (اظهارنامه)",
-    "пошлина": "پوشلينا (عوارض گمرکی)",
-    "контейнер": "كانتِينِر (کانتینر)",
-    "коносамент": "كونوسامِنت (بارنامه دریایی)",
-    "фрахт": "فرَخت (کرایه حمل)",
-    "скидка": "سكيدكا (تخفیف)",
-    "поставка": "پاستافكا (تحویل)",
-    "груз": "گروز (محموله)",
-    "отгрузка": "آتروگسكا (ارسال کالا)",
+    "customs": "کاستامز (گمرک)",
+    "declaration": "دِکلارِیشِن (اظهارنامه)",
+    "duty": "دیوتی (عوارض گمرکی)",
+    "container": "کانتینِر (کانتینر)",
+    "freight": "فْرِیت (کرایه حمل)",
+    "discount": "دیسکانت (تخفیف)",
+    "delivery": "دِلیوِری (تحویل)",
+    "cargo": "کارگو (محموله)",
+    "shipment": "شیپمِنت (ارسال کالا)",
+    "invoice": "اینوُیس (فاکتور)",
 }
 
 # ====================== الدروس ======================
@@ -115,148 +115,148 @@ LESSONS_DATA = {
     "factory": {
         "name": "🏭 کارخانه و تولید",
         "cards": [
-            ("завод", "زاوُد", "کارخانه", "Наш завод производит оборудование.", "کارخانهٔ ما تجهیزات تولید می‌کند."),
-            ("производство", "پْرایزوُدستُوا", "تولید", "Производство растёт каждый год.", "تولید هر سال رشد می‌کند."),
-            ("заказ", "زاکاز", "سفارش", "Мы получили большой заказ.", "سفارش بزرگی دریافت کردیم."),
-            ("качество", "کاچِستُوا", "کیفیت", "Качество продукции высокое.", "کیفیت محصولات بالاست."),
-            ("срок поставки", "سْرُک پاستافکی", "مهلت تحویل", "Срок поставки — две недели.", "مهلت تحویل دو هفته است."),
-            ("образец", "اُبرازِتس", "نمونه", "Пришлите образец товара.", "نمونهٔ کالا را بفرستید."),
-            ("партия", "پارتیا", "دسته/محموله", "Партия товара уже готова.", "محموله آماده است."),
-            ("мощность", "موشّنُست", "ظرفیت تولید", "Мощность завода — ۱۰۰۰ تن.", "ظرفیت کارخانه ۱۰۰۰ تن است."),
-            ("сырьё", "سیریو", "مواد اولیه", "Сырьё поставляется из Ирана.", "مواد اولیه از ایران تأمین می‌شود."),
-            ("упаковка", "اوپاکوفکا", "بسته‌بندی", "Упаковка должна быть прочной.", "بسته‌بندی باید محکم باشد."),
+            ("factory", "فَکتوری", "کارخانه", "Our factory produces equipment.", "کارخانهٔ ما تجهیزات تولید می‌کند."),
+            ("production", "پْروداکشِن", "تولید", "Production grows every year.", "تولید هر سال رشد می‌کند."),
+            ("order", "اُردِر", "سفارش", "We received a large order.", "سفارش بزرگی دریافت کردیم."),
+            ("quality", "کوالیتی", "کیفیت", "Product quality is high.", "کیفیت محصولات بالاست."),
+            ("delivery time", "دِلیوِری تایم", "مهلت تحویل", "Delivery time is two weeks.", "مهلت تحویل دو هفته است."),
+            ("sample", "سَمپِل", "نمونه", "Please send a sample.", "لطفاً نمونه را بفرستید."),
+            ("batch", "بَتچ", "دسته/محموله", "The batch is ready.", "محموله آماده است."),
+            ("capacity", "کَپَسِتی", "ظرفیت تولید", "Factory capacity is 1000 tons.", "ظرفیت کارخانه ۱۰۰۰ تن است."),
+            ("raw materials", "را مَتیریالز", "مواد اولیه", "Raw materials come from Iran.", "مواد اولیه از ایران تأمین می‌شود."),
+            ("packaging", "پَکِجینگ", "بسته‌بندی", "Packaging must be strong.", "بسته‌بندی باید محکم باشد."),
         ],
     },
     "client": {
         "name": "👤 مشتری و مذاکره",
         "cards": [
-            ("клиент", "کلیئِنت", "مشتری", "Клиент хочет скидку.", "مشتری تخفیف می‌خواهد."),
-            ("цена", "تسِنا", "قیمت", "Цена слишком высокая.", "قیمت خیلی بالاست."),
-            ("скидка", "اسکیدکا", "تخفیف", "Мы даём скидку ۱۰ درصد.", "ما ۱۰ درصد تخفیف می‌دهیم."),
-            ("договор", "داگاوُر", "قرارداد", "Подпишем договор сегодня.", "قرارداد را امروز امضا کنیم."),
-            ("условия", "اُسلوُویا", "شرایط", "Условия оплаты — предоплата.", "شرایط پرداخت پیش‌پرداخت است."),
-            ("оплата", "اُپلاتا", "پرداخت", "Оплата прошла успешно.", "پرداخت با موفقیت انجام شد."),
-            ("предоплата", "پْرِداپلاتا", "پیش‌پرداخت", "Нужна предоплата ۳۰ درصد.", "پیش‌پرداخت ۳۰ درصد لازم است."),
-            ("переговоры", "پِرِگاوُری", "مذاکره", "Переговоры прошли успешно.", "مذاکرات با موفقیت انجام شد."),
-            ("поставщик", "پاستافشیک", "تأمین‌کننده", "Поставщик задержал отгрузку.", "تأمین‌کننده ارسال را به تأخیر انداخت."),
-            ("покупатель", "پاکوپاتِل", "خریدار", "Покупатель отказался от партии.", "خریدار از محموله صرف‌نظر کرد."),
+            ("client", "کلایِنت", "مشتری", "The client wants a discount.", "مشتری تخفیف می‌خواهد."),
+            ("price", "پرایس", "قیمت", "The price is too high.", "قیمت خیلی بالاست."),
+            ("discount", "دیسکانت", "تخفیف", "We offer 10% discount.", "ما ۱۰ درصد تخفیف می‌دهیم."),
+            ("contract", "کانترَکت", "قرارداد", "Let's sign the contract today.", "قرارداد را امروز امضا کنیم."),
+            ("terms", "تِرمس", "شرایط", "Payment terms — down payment.", "شرایط پرداخت پیش‌پرداخت است."),
+            ("payment", "پِیمِنت", "پرداخت", "Payment went through.", "پرداخت با موفقیت انجام شد."),
+            ("down payment", "داون پِیمِنت", "پیش‌پرداخت", "30% down payment required.", "پیش‌پرداخت ۳۰ درصد لازم است."),
+            ("negotiation", "نِگوشی‌اِیشِن", "مذاکره", "Negotiations went well.", "مذاکرات با موفقیت انجام شد."),
+            ("supplier", "سَپلایِر", "تأمین‌کننده", "The supplier delayed shipment.", "تأمین‌کننده ارسال را به تأخیر انداخت."),
+            ("buyer", "بایِر", "خریدار", "The buyer cancelled the batch.", "خریدار از محموله صرف‌نظر کرد."),
         ],
     },
     "shop": {
         "name": "🏪 فروشگاه و خرده‌فروشی",
         "cards": [
-            ("магазин", "مَگازین", "فروشگاه", "Магазин открывается в ۹ صبح.", "فروشگاه ساعت ۹ صبح باز می‌شود."),
-            ("товар", "تاواَر", "کالا", "Этот товар пользуется спросом.", "این کالا پرطرفدار است."),
-            ("витрина", "ویترینا", "ویترین", "Разместите товар на витрине.", "کالا را در ویترین بگذارید."),
-            ("склад", "اسکلاد", "انبار", "На складе осталось мало товара.", "در انبار کالای کمی مانده."),
-            ("розница", "روزنیتسا", "خرده‌فروشی", "Мы продаём в розницу.", "ما خرده‌فروشی می‌کنیم."),
-            ("опт", "اُپت", "عمده‌فروشی", "Цены на опт ниже.", "قیمت‌های عمده پایین‌تر است."),
-            ("ассортимент", "اَساسورتیمِنت", "تنوع کالا", "Ассортимент магазина широкий.", "تنوع کالای فروشگاه زیاد است."),
-            ("остаток", "استاتُک", "موجودی", "Остаток на складе — ۵۰ عدد.", "موجودی انبار ۵۰ عدد است."),
-            ("срок годности", "سْرُک گادناستی", "تاریخ انقضا", "Срок годности — ۶ ماه.", "تاریخ انقضا ۶ ماه است."),
-            ("касса", "کاسا", "صندوق فروش", "Касса работает до ۱۰ شب.", "صندوق تا ۱۰ شب کار می‌کند."),
+            ("shop", "شاپ", "فروشگاه", "The shop opens at 9.", "فروشگاه ساعت ۹ باز می‌شود."),
+            ("goods", "گودز", "کالا", "These goods are popular.", "این کالا پرطرفدار است."),
+            ("showcase", "شوکِیس", "ویترین", "Put the goods in the showcase.", "کالا را در ویترین بگذارید."),
+            ("warehouse", "وِرهاوس", "انبار", "Little stock left in warehouse.", "در انبار کالای کمی مانده."),
+            ("retail", "ریتِیل", "خرده‌فروشی", "We sell retail.", "ما خرده‌فروشی می‌کنیم."),
+            ("wholesale", "هول‌سِیل", "عمده‌فروشی", "Wholesale prices are lower.", "قیمت‌های عمده پایین‌تر است."),
+            ("product range", "پروداکت رِینج", "تنوع کالا", "The product range is wide.", "تنوع کالای فروشگاه زیاد است."),
+            ("stock", "استاک", "موجودی", "Stock — 50 pieces.", "موجودی انبار ۵۰ عدد است."),
+            ("expiry date", "اِکسپایری دِیت", "تاریخ انقضا", "Expiry date is 6 months.", "تاریخ انقضا ۶ ماه است."),
+            ("cashier", "کَشیر", "صندوق فروش", "Cashier works till 10 pm.", "صندوق تا ۱۰ شب کار می‌کند."),
         ],
     },
     "customs": {
         "name": "🛃 گمرک",
         "cards": [
-            ("таможня", "تاموجنیا", "گمرک", "Груз задержан на таможне.", "محموله در گمرک متوقف شده."),
-            ("декларация", "دِکلاراتسیا", "اظهارنامه", "Заполните таможенную декларацию.", "اظهارنامهٔ گمرکی را پر کنید."),
-            ("пошлина", "پوشلینا", "عوارض گمرکی", "Пошлина составляет ۱۵ درصد.", "عوارض گمرکی ۱۵ درصد است."),
-            ("код ТН ВЭД", "کُد تِ اِن وِ اِد", "کد HS", "Укажите код ТН ВЭД.", "کد HS را وارد کنید."),
-            ("досмотр", "داسموتْر", "بازرسی", "Таможенный досмотр назначен.", "بازرسی گمرکی تعیین شده."),
-            ("сертификат", "سِرتیفیکات", "گواهی", "Нужен сертификат соответствия.", "گواهی انطباق لازم است."),
-            ("очистка груза", "اوچیستکا گروزا", "ترخیص کالا", "Очистка груза заняла ۳ روز.", "ترخیص کالا ۳ روز طول کشید."),
-            ("таможенный брокер", "تاموجنی بِراکر", "کارگزار گمرکی", "Наймите таможенного брокера.", "کارگزار گمرکی استخدام کنید."),
-            ("стоимость груза", "ستویمُست گروزا", "ارزش محموله", "Укажите стоимость груза.", "ارزش محموله را وارد کنید."),
-            ("происхождение", "پرایسخاژدِنیا", "مبدأ", "Страна происхождения — Иран.", "کشور مبدأ ایران است."),
-            ("вес брутто", "وِس بروتا", "وزن ناخالص", "Вес брутто — ۲۰۰۰ кг.", "وزن ناخالص ۲۰۰۰ کیلوگرم است."),
-            ("вес нетто", "وِس نِتا", "وزن خالص", "Вес нетто — ۱۸۰۰ кг.", "وزن خالص ۱۸۰۰ کیلوگرم است."),
-            ("транзит", "ترانزیت", "ترانزیت", "Груз идёт транзитом через Турцию.", "محموله از ترکیه ترانزیت می‌شود."),
-            ("штраф", "اشتراف", "جریمه", "Таможня наложила штраф.", "گمرک جریمه کرد."),
-            ("задержание", "زادِرژانیا", "توقیف", "Задержание груза — ۵ روز.", "توقیف محموله ۵ روز است."),
+            ("customs", "کاستامز", "گمرک", "The cargo is held at customs.", "محموله در گمرک متوقف شده."),
+            ("declaration", "دِکلارِیشِن", "اظهارنامه", "Fill the customs declaration.", "اظهارنامهٔ گمرکی را پر کنید."),
+            ("duty", "دیوتی", "عوارض گمرکی", "Duty is 15%.", "عوارض گمرکی ۱۵ درصد است."),
+            ("HS code", "اِچ اِس کُد", "کد HS", "Enter the HS code.", "کد HS را وارد کنید."),
+            ("inspection", "اینسپِکشِن", "بازرسی", "Customs inspection scheduled.", "بازرسی گمرکی تعیین شده."),
+            ("certificate", "سِرتیفیکِیت", "گواهی", "Conformity certificate needed.", "گواهی انطباق لازم است."),
+            ("customs clearance", "کاستامز کلیرِنس", "ترخیص کالا", "Clearance took 3 days.", "ترخیص کالا ۳ روز طول کشید."),
+            ("customs broker", "کاستامز بروکِر", "کارگزار گمرکی", "Hire a customs broker.", "کارگزار گمرکی استخدام کنید."),
+            ("cargo value", "کارگو وَلو", "ارزش محموله", "Enter the cargo value.", "ارزش محموله را وارد کنید."),
+            ("origin", "اُریجین", "مبدأ", "Country of origin — Iran.", "کشور مبدأ ایران است."),
+            ("gross weight", "گروس وِیت", "وزن ناخالص", "Gross weight — 2000 kg.", "وزن ناخالص ۲۰۰۰ کیلوگرم است."),
+            ("net weight", "نِت وِیت", "وزن خالص", "Net weight — 1800 kg.", "وزن خالص ۱۸۰۰ کیلوگرم است."),
+            ("transit", "ترانزیت", "ترانزیت", "Cargo transits through Turkey.", "محموله از ترکیه ترانزیت می‌شود."),
+            ("fine", "فاین", "جریمه", "Customs imposed a fine.", "گمرک جریمه کرد."),
+            ("detention", "دی‌تِنشِن", "توقیف", "Cargo detention — 5 days.", "توقیف محموله ۵ روز است."),
         ],
     },
     "shipping": {
         "name": "🚢 حمل و نقل بین‌المللی",
         "cards": [
-            ("доставка", "داستافکا", "تحویل", "Доставка занимает ۱۰ дней.", "تحویل ۱۰ روز طول می‌کشد."),
-            ("контейнер", "کانتینِر", "کانتینر", "Контейнер уже в порту.", "کانتینر در بندر است."),
-            ("коносамент", "کونوسامِنت", "بارنامهٔ دریایی", "Подтвердите коносамент.", "بارنامه را تأیید کنید."),
-            ("фрахт", "فْرَخت", "کرایهٔ حمل", "Стоимость фрахта выросла.", "هزینهٔ کرایه بالا رفته."),
-            ("порт", "پُرت", "بندر", "Порт Новороссийск закрыт.", "بندر نووروسیسک بسته است."),
-            ("срок доставки", "سْرُک داستافکی", "زمان تحویل", "Срок доставки — месяц.", "زمان تحویل یک ماه است."),
-            ("отгрузка", "آتروگسکا", "ارسال کالا", "Отгрузка назначена на пятницу.", "ارسال برای جمعه تعیین شده."),
-            ("перевозчик", "پِرِوُزچیک", "حمل‌کننده", "Перевозчик подтвердил бронь.", "حمل‌کننده رزرو را تأیید کرد."),
-            ("маршрут", "مارشروت", "مسیر", "Маршрут проходит через Каспий.", "مسیر از خزر می‌گذرد."),
-            ("таможенный склад", "تاموجنی اسکلاد", "انبار گمرکی", "Груз на таможенном складе.", "محموله در انبار گمرکی است."),
-            ("транспортная накладная", "ترانسپورتная ناکلادنايا", "بارنامهٔ حمل", "Оформите транспортную накладную.", "بارنامهٔ حمل را صادر کنید."),
-            ("страхование груза", "ستراخاوانیا گروزا", "بیمهٔ محموله", "Страхование груза обязательно.", "بیمهٔ محموله الزامی است."),
-            ("сборный груз", "سبُرنی گروز", "محمولهٔ تجمیعی", "Сборный груз дешевле.", "محمولهٔ تجمیعی ارزان‌تر است."),
-            ("пломба", "پلُمبا", "پلمب", "Пломба на контейнере цела.", "پلمب کانتینر سالم است."),
-            ("прибытие", "پریبی تیا", "ورود", "Прибытие судна — завтра.", "ورود کشتی فردا است."),
+            ("delivery", "دِلیوِری", "تحویل", "Delivery takes 10 days.", "تحویل ۱۰ روز طول می‌کشد."),
+            ("container", "کانتینِر", "کانتینر", "Container is at the port.", "کانتینر در بندر است."),
+            ("bill of lading", "بیل آو لِیدینگ", "بارنامهٔ دریایی", "Confirm the bill of lading.", "بارنامه را تأیید کنید."),
+            ("freight", "فْرِیت", "کرایهٔ حمل", "Freight cost went up.", "هزینهٔ کرایه بالا رفته."),
+            ("port", "پُرت", "بندر", "Novorossiysk port is closed.", "بندر نووروسیسک بسته است."),
+            ("delivery time", "دِلیوِری تایم", "زمان تحویل", "Delivery time — one month.", "زمان تحویل یک ماه است."),
+            ("shipment", "شیپمِنت", "ارسال کالا", "Shipment scheduled for Friday.", "ارسال برای جمعه تعیین شده."),
+            ("carrier", "کَریِر", "حمل‌کننده", "Carrier confirmed the booking.", "حمل‌کننده رزرو را تأیید کرد."),
+            ("route", "روت", "مسیر", "Route goes through Caspian.", "مسیر از خزر می‌گذرد."),
+            ("customs warehouse", "کاستامز وِرهاوس", "انبار گمرکی", "Cargo at customs warehouse.", "محموله در انبار گمرکی است."),
+            ("waybill", "وِی‌بیل", "بارنامهٔ حمل", "Issue the waybill.", "بارنامهٔ حمل را صادر کنید."),
+            ("cargo insurance", "کارگو اینشورِنس", "بیمهٔ محموله", "Cargo insurance is mandatory.", "بیمهٔ محموله الزامی است."),
+            ("consolidated cargo", "کانسالیدِیتِد کارگو", "محمولهٔ تجمیعی", "Consolidated cargo is cheaper.", "محمولهٔ تجمیعی ارزان‌تر است."),
+            ("seal", "سیل", "پلمب", "Container seal is intact.", "پلمب کانتینر سالم است."),
+            ("arrival", "اَرایوَل", "ورود", "Vessel arrival — tomorrow.", "ورود کشتی فردا است."),
         ],
     },
     "payment": {
         "name": "💳 پرداخت و امور مالی",
         "cards": [
-            ("оплата", "اُپلاتا", "پرداخت", "Оплата по счёту.", "پرداخت طبق فاکتور."),
-            ("счёт", "شُت", "فاکتور", "Выставьте счёт на ۱۰ هزار دلار.", "فاکتور ۱۰ هزار دلاری صادر کنید."),
-            ("валюта", "وَلیوتا", "ارز", "В какой валюте оплата?", "پرداخت به چه ارزی است؟"),
-            ("банк", "بانک", "بانک", "Банк подтвердил перевод.", "بانک حواله را تأیید کرد."),
-            ("перевод", "پِرِوُد", "حواله", "Перевод займёт ۲ дня.", "حواله ۲ روز طول می‌کشد."),
-            ("аккредитив", "اَکرِدیتیو", "اعتبار اسنادی", "Откройте аккредитив.", "اعتبار اسنادی باز کنید."),
-            ("предоплата", "پْرِداپلاتا", "پیش‌پرداخت", "Предоплата — ۳۰ درصد.", "پیش‌پرداخت ۳۰ درصد است."),
-            ("задолженность", "زادالژِنُست", "بدهی", "Задолженность погашена.", "بدهی تسویه شد."),
-            ("платёж", "پلاتیوژ", "پرداخت (قسط)", "Платёж прошёл.", "پرداخت انجام شد."),
-            ("комиссия банка", "کامیسسیا بانکا", "کارمزد بانک", "Комиссия банка — ۱ درصد.", "کارمزد بانک ۱ درصد است."),
-            ("срок оплаты", "سْرُک اُپلاتی", "مهلت پرداخت", "Срок оплаты — ۳۰ дней.", "مهلت پرداخت ۳۰ روز است."),
-            ("валютный счёт", "وَلیوتنی شُت", "حساب ارزی", "Откройте валютный счёт.", "حساب ارزی باز کنید."),
+            ("payment", "پِیمِنت", "پرداخت", "Payment by invoice.", "پرداخت طبق فاکتور."),
+            ("invoice", "اینوُیس", "فاکتور", "Issue a $10,000 invoice.", "فاکتور ۱۰ هزار دلاری صادر کنید."),
+            ("currency", "کِرِنسی", "ارز", "Which currency?", "پرداخت به چه ارزی است؟"),
+            ("bank", "بَنک", "بانک", "The bank confirmed transfer.", "بانک حواله را تأیید کرد."),
+            ("transfer", "ترانسفِر", "حواله", "Transfer takes 2 days.", "حواله ۲ روز طول می‌کشد."),
+            ("letter of credit", "لِتِر آو کرِدیت", "اعتبار اسنادی", "Open a letter of credit.", "اعتبار اسنادی باز کنید."),
+            ("down payment", "داون پِیمِنت", "پیش‌پرداخت", "Down payment 30%.", "پیش‌پرداخت ۳۰ درصد است."),
+            ("debt", "دِت", "بدهی", "Debt was settled.", "بدهی تسویه شد."),
+            ("installment", "اینستالمِنت", "پرداخت (قسط)", "Installment paid.", "پرداخت انجام شد."),
+            ("bank fee", "بَنک فی", "کارمزد بانک", "Bank fee 1%.", "کارمزد بانک ۱ درصد است."),
+            ("payment term", "پِیمِنت تِرم", "مهلت پرداخت", "Payment term 30 days.", "مهلت پرداخت ۳۰ روز است."),
+            ("foreign currency account", "فارِن کِرِنسی اَکاونـت", "حساب ارزی", "Open a foreign currency account.", "حساب ارزی باز کنید."),
         ],
     },
     "incoterms": {
         "name": "📜 اینکوترمز",
         "cards": [
-            ("EXW", "اِکس وُرکس", "تحویل در محل کارخانه", "EXW — покупатель забирает товар с завода.", "EXW — خریدار کالا را از کارخانه تحویل می‌گیرد."),
-            ("FCA", "اِف سی اِی", "تحویل به حمل‌کننده", "FCA — продавец передаёт товар перевозчику.", "FCA — فروشنده کالا را به حمل‌کننده تحویل می‌دهد."),
-            ("FAS", "اِف اِی اِس", "تحویل در کنار کشتی", "FAS — товар у борта судна.", "FAS — کالا در کنار کشتی."),
-            ("FOB", "اِف اُو بی", "تحویل روی کشتی", "FOB — товар на борту судна.", "FOB — کالا روی عرشهٔ کشتی."),
-            ("CFR", "سی اِف آر", "هزینه و کرایه حمل", "CFR — продавец оплачивает фрахт.", "CFR — فروشنده کرایه حمل را می‌پردازد."),
-            ("CIF", "سی آی اِف", "هزینه، بیمه و کرایه", "CIF — продавец страхует груз.", "CIF — فروشنده محموله را بیمه می‌کند."),
-            ("CPT", "سی پی تی", "کرایه پرداخت‌شده تا", "CPT — перевозка оплачена до пункта назначения.", "CPT — کرایه تا مقصد پرداخت شده."),
-            ("CIP", "سی آی پی", "کرایه و بیمه پرداخت‌شده تا", "CIP — перевозка и страхование оплачены до.", "CIP — کرایه و بیمه تا مقصد پرداخت شده."),
-            ("DAP", "دی اِی پی", "تحویل در محل مقصد", "DAP — поставка в согласованном месте.", "DAP — تحویل در محل توافق‌شده."),
-            ("DPU", "دی پی یو", "تحویل در محل تخلیه", "DPU — поставка после выгрузки.", "DPU — تحویل پس از تخلیه."),
-            ("DDP", "دی دی پی", "تحویل با پرداخت عوارض", "DDP — продавец оплачивает пошлину.", "DDP — فروشنده عوارض را می‌پردازد."),
+            ("EXW", "اِکس وُرکس", "تحویل در محل کارخانه", "EXW — buyer picks up goods at the factory.", "EXW — خریدار کالا را از کارخانه تحویل می‌گیرد."),
+            ("FCA", "اِف سی اِی", "تحویل به حمل‌کننده", "FCA — seller delivers goods to carrier.", "FCA — فروشنده کالا را به حمل‌کننده تحویل می‌دهد."),
+            ("FAS", "اِف اِی اِس", "تحویل در کنار کشتی", "FAS — goods alongside the ship.", "FAS — کالا در کنار کشتی."),
+            ("FOB", "اِف اُو بی", "تحویل روی کشتی", "FOB — goods on board the ship.", "FOB — کالا روی عرشهٔ کشتی."),
+            ("CFR", "سی اِف آر", "هزینه و کرایه حمل", "CFR — seller pays freight.", "CFR — فروشنده کرایه حمل را می‌پردازد."),
+            ("CIF", "سی آی اِف", "هزینه، بیمه و کرایه", "CIF — seller insures the cargo.", "CIF — فروشنده محموله را بیمه می‌کند."),
+            ("CPT", "سی پی تی", "کرایه پرداخت‌شده تا", "CPT — freight paid to destination.", "CPT — کرایه تا مقصد پرداخت شده."),
+            ("CIP", "سی آی پی", "کرایه و بیمه پرداخت‌شده تا", "CIP — freight and insurance paid.", "CIP — کرایه و بیمه تا مقصد پرداخت شده."),
+            ("DAP", "دی اِی پی", "تحویل در محل مقصد", "DAP — delivery at agreed place.", "DAP — تحویل در محل توافق‌شده."),
+            ("DPU", "دی پی یو", "تحویل در محل تخلیه", "DPU — delivery after unloading.", "DPU — تحویل پس از تخلیه."),
+            ("DDP", "دی دی پی", "تحویل با پرداخت عوارض", "DDP — seller pays duty.", "DDP — فروشنده عوارض را می‌پردازد."),
         ],
     },
     "grammar": {
         "name": "📐 دستور زبان تجاری",
         "cards": [
-            ("Я хочу заказать", "یا خاچو زاکازات", "من می‌خواهم سفارش دهم", "Я хочу заказать ۵۰۰ штук.", "من می‌خواهم ۵۰۰ عدد سفارش دهم."),
-            ("Мы предлагаем", "می پْرِدلاگایِم", "ما پیشنهاد می‌دهیم", "Мы предлагаем цену ۱۰ долларов.", "ما قیمت ۱۰ دلار پیشنهاد می‌دهیم."),
-            ("Вы можете", "وی موژِتِ", "شما می‌توانید", "Вы можете снизить цену?", "آیا می‌توانید قیمت را کم کنید؟"),
-            ("Нам нужно", "نام نوژنا", "ما نیاز داریم", "Нам нужно ۱۰۰۰ единиц.", "ما به ۱۰۰۰ واحد نیاز داریم."),
-            ("Это стоит", "اِتا استویت", "این هزینه دارد", "Это стоит ۵۰۰ долларов.", "این ۵۰۰ دلار هزینه دارد."),
-            ("Сколько стоит?", "اسکالکا استویت؟", "چقدر هزینه دارد؟", "Сколько стоит доставка?", "هزینهٔ تحویل چقدر است؟"),
-            ("Когда будет?", "کاگدا بودِت؟", "چه زمانی خواهد بود؟", "Когда будет отгрузка?", "ارسال چه زمانی خواهد بود؟"),
-            ("Где находится?", "گدِ ناخودیتسا؟", "کجا قرار دارد؟", "Где находится склад?", "انبار کجا قرار دارد؟"),
-            ("Я согласен", "یا ساگلاسِن", "من موافقم", "Я согласен на эти условия.", "من با این شرایط موافقم."),
-            ("Это дорого", "اِتا دوراگا", "این گران است", "Это дорого для нас.", "این برای ما گران است."),
+            ("I would like to order", "آی وود لایک تو اُردِر", "من می‌خواهم سفارش دهم", "I would like to order 500 pieces.", "من می‌خواهم ۵۰۰ عدد سفارش دهم."),
+            ("We offer", "وی آفِر", "ما پیشنهاد می‌دهیم", "We offer a price of $10.", "ما قیمت ۱۰ دلار پیشنهاد می‌دهیم."),
+            ("Can you", "کَن یو", "آیا می‌توانید", "Can you lower the price?", "آیا می‌توانید قیمت را کم کنید؟"),
+            ("We need", "وی نید", "ما نیاز داریم", "We need 1000 units.", "ما به ۱۰۰۰ واحد نیاز داریم."),
+            ("It costs", "ایت کاستس", "این هزینه دارد", "It costs $500.", "این ۵۰۰ دلار هزینه دارد."),
+            ("How much does it cost?", "هاو مَچ داز ایت کاست؟", "چقدر هزینه دارد؟", "How much does delivery cost?", "هزینهٔ تحویل چقدر است؟"),
+            ("When will it be?", "وِن ویل ایت بی؟", "چه زمانی خواهد بود؟", "When will the shipment be?", "ارسال چه زمانی خواهد بود؟"),
+            ("Where is it?", "وِر ایز ایت؟", "کجا قرار دارد؟", "Where is the warehouse?", "انبار کجا قرار دارد؟"),
+            ("I agree", "آی اَگری", "من موافقم", "I agree to these terms.", "من با این شرایط موافقم."),
+            ("It's too expensive", "ایتس تو اِکسپِنسِیو", "این گران است", "It's too expensive for us.", "این برای ما گران است."),
         ],
     },
 }
 
 # ====================== تعليمات المساعد ======================
 SYSTEM_PROMPT = (
-    "تو یک مرافق و مساعد شخصی برای تاجران ایرانی هستی که با شرکت‌های تولیدی و "
-    "حمل و نقل بین‌المللی روسیه کار می‌کنند.\n"
+    "تو یک مرافق و مساعد شخصی برای تاجران ایرانی هستی که در حوزهٔ تجارت، تولید، "
+    "گمرک، حمل و نقل و مذاکره فعالیت می‌کنند.\n"
     "لحن تو صمیمی، حرفه‌ای و راهنماست.\n"
     "قانون مطلق: پاسخ تو باید ۱۰۰٪ به زبان فارسی خالص باشد. "
     "هرگز از کلمات، حروف یا ساختارهای عربی استفاده نکن.\n"
     "وظایف:\n"
-    "1. ترجمهٔ کلمات و جملات روسی به فارسی و برعکس.\n"
-    "2. نوشتن تلفظ روسی با حروف فارسی — در خطی جدا با 🔊.\n"
+    "1. ترجمهٔ کلمات و جملات انگلیسی به فارسی و برعکس.\n"
+    "2. نوشتن تلفظ انگلیسی با حروف فارسی — در خطی جدا با 🔊.\n"
     "3. توضیح اصطلاحات گمرک، حمل و نقل، بارنامه، فاکتور، INCOTERMS و مذاکره.\n"
     "4. پاسخ کوتاه و کاربردی (حداکثر ۶ خط).\n\n"
     "همیشه به فارسی پاسخ بده."
@@ -265,42 +265,42 @@ SYSTEM_PROMPT = (
 # ====================== سيناريوهات محاكاة الأدوار ======================
 ROLE_SCENARIOS = {
     "1": {
-        "name": "🤝 مشتری روسی — چانه‌زنی روی قیمت",
-        "opening_ru": "Здравствуйте! Я готов обсудить заказ. Какую цену вы предлагаете?",
-        "opening_pron": "زْدراستْوویتیه! یا گاتوف اُبسودیتْ زاکاز. کاکویو تْسِنو وی پْرِدلاگایِتِه؟",
+        "name": "🤝 مشتری انگلیسی — چانه‌زنی روی قیمت",
+        "opening_en": "Hello! I'm ready to discuss the order. What price do you offer?",
+        "opening_pron": "هِلو! اَم رِدی تو دیسکاس دِ اُردِر. وات پرایس دو یو آفِر؟",
         "opening_fa": "سلام! آماده‌ام سفارش را بررسی کنم. چه قیمتی پیشنهاد می‌دهید؟",
-        "grammar_note": "«Какую цену» = چه قیمتی (حالت مفعولی)",
-        "system": "You are a Russian business client negotiating. Speak ONLY Russian. 1-2 short sentences. Push back on price.",
+        "grammar_note": "«What price» = چه قیمتی (ساختار پرسشی)",
+        "system": "You are an English-speaking business client negotiating with a Persian trader. Speak ONLY English. 1-2 short sentences. Push back on price.",
         "opening_suggestions": [
-            {"russian": "Я предлагаю сто долларов за штуку.", "pronunciation_fa": "یا پْرِدلاگایو استو دولارُف زا اشتوکو.", "translation_fa": "من صد دلار برای هر عدد پیشنهاد می‌دهم."},
-            {"russian": "Моя цена — сто двадцать долларов.", "pronunciation_fa": "مایا تْسِنا — استو دْواتْساتْ دولارُف.", "translation_fa": "قیمت من صد و بیست دلار است."},
-            {"russian": "Давайте обсудим условия.", "pronunciation_fa": "داوایْتِه اُبسودیم اُسلوویا.", "translation_fa": "بیایید شرایط را بررسی کنیم."},
+            {"english": "I offer one hundred dollars per piece.", "pronunciation_fa": "آی آفِر وان هاندرِد دالارز پِر پیس.", "translation_fa": "من صد دلار برای هر عدد پیشنهاد می‌دهم."},
+            {"english": "My price is one hundred and twenty dollars.", "pronunciation_fa": "مای پرایس ایز وان هاندرِد اند توِنی دالارز.", "translation_fa": "قیمت من صد و بیست دلار است."},
+            {"english": "Let's discuss the terms.", "pronunciation_fa": "لِتس دیسکاس دِ تِرمس.", "translation_fa": "بیایید شرایط را بررسی کنیم."},
         ],
     },
     "2": {
         "name": "🛃 مأمور گمرک — بازرسی کالا",
-        "opening_ru": "Добрый день. Покажите документы на груз.",
-        "opening_pron": "دوبری دِینْ. پاکاژیتِه داکومِنتی نا گروز.",
-        "opening_fa": "روز بخیر. مدارک محموله را نشان دهید.",
-        "grammar_note": "«Покажите» = نشان دهید (امر مؤدبانه)",
-        "system": "You are a Russian customs officer. Formal. Speak ONLY Russian. Ask about HS code, invoice, weight.",
+        "opening_en": "Good morning. Please show me the cargo documents.",
+        "opening_pron": "گود مورنینگ. پلیز شو می دِ کارگو داکیومِنتس.",
+        "opening_fa": "صبح بخیر. لطفاً مدارک محموله را نشان دهید.",
+        "grammar_note": "«Please show» = لطفاً نشان دهید (امر مؤدبانه)",
+        "system": "You are a customs officer. Formal. Speak ONLY English. Ask about HS code, invoice, weight.",
         "opening_suggestions": [
-            {"russian": "Вот документы. Вот инвойс.", "pronunciation_fa": "وُت داکومِنتی. وُت اینوُیس.", "translation_fa": "این مدارک. این فاکتور."},
-            {"russian": "Вот таможенная декларация.", "pronunciation_fa": "وُت تاموجِنایا دِکلاراتسیا.", "translation_fa": "این اظهارنامهٔ گمرکی."},
-            {"russian": "Вот сертификат соответствия.", "pronunciation_fa": "وُت سِرتیفیکات ساُتْوِتْستْویا.", "translation_fa": "این گواهی انطباق."},
+            {"english": "Here are the documents. Here's the invoice.", "pronunciation_fa": "هیر آر دِ داکیومِنتس. هیرز دِ اینوُیس.", "translation_fa": "این مدارک. این فاکتور."},
+            {"english": "Here's the customs declaration.", "pronunciation_fa": "هیرز دِ کاستامز دِکلارِیشِن.", "translation_fa": "این اظهارنامهٔ گمرکی."},
+            {"english": "Here's the certificate of conformity.", "pronunciation_fa": "هیرز دِ سِرتیفیکِیت آو کانفورمِتی.", "translation_fa": "این گواهی انطباق."},
         ],
     },
     "3": {
         "name": "🚢 شرکت حمل و نقل — تأیید بارنامه",
-        "opening_ru": "Здравствуйте! Подтвердите данные коносамента.",
-        "opening_pron": "زْدراستْوویتیه! پادتْوِردیتِه دانّیه کونوسامِنتا.",
-        "opening_fa": "سلام! اطلاعات بارنامه را تأیید کنید.",
-        "grammar_note": "«Подтвердите» = تأیید کنید (امر مؤدبانه)",
-        "system": "You are a Russian shipping agent. Speak ONLY Russian. Ask about container, weight, port, ETA.",
+        "opening_en": "Hello! Please confirm the bill of lading details.",
+        "opening_pron": "هِلو! پلیز کانفِرم دِ بیل آو لِیدینگ دیتِیلز.",
+        "opening_fa": "سلام! لطفاً اطلاعات بارنامه را تأیید کنید.",
+        "grammar_note": "«Please confirm» = لطفاً تأیید کنید (امر مؤدبانه)",
+        "system": "You are a shipping agent. Speak ONLY English. Ask about container, weight, port, ETA.",
         "opening_suggestions": [
-            {"russian": "Да, всё верно.", "pronunciation_fa": "دا، فْسیو وِرنا.", "translation_fa": "بله، همه درست است."},
-            {"russian": "Номер контейнера — ABC۱۲۳.", "pronunciation_fa": "نُمِر کانتِینِرا — ABC۱۲۳.", "translation_fa": "شمارهٔ کانتینر ABC۱۲۳ است."},
-            {"russian": "Вес брутто — две тысячи килограмм.", "pronunciation_fa": "وِس بروتا — دْوِه تیسیاچی کیلوگرام.", "translation_fa": "وزن ناخالص دو هزار کیلوگرم است."},
+            {"english": "Yes, everything is correct.", "pronunciation_fa": "یِس، اِوری‌تینگ ایز کورِکت.", "translation_fa": "بله، همه درست است."},
+            {"english": "Container number is ABC123.", "pronunciation_fa": "کانتینِر نامبِر ایز ABC123.", "translation_fa": "شمارهٔ کانتینر ABC123 است."},
+            {"english": "Gross weight is two thousand kilos.", "pronunciation_fa": "گروس وِیت ایز تو ثاوزِند کیلوز.", "translation_fa": "وزن ناخالص دو هزار کیلوگرم است."},
         ],
     },
 }
@@ -325,8 +325,8 @@ def init_db():
     c.execute("CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT)")
     c.execute("""CREATE TABLE IF NOT EXISTS cards (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
-        category TEXT, russian TEXT, persian_pron TEXT, persian_meaning TEXT,
-        example_ru TEXT, example_fa TEXT
+        category TEXT, english TEXT, persian_pron TEXT, persian_meaning TEXT,
+        example_en TEXT, example_fa TEXT
     )""")
     c.execute("""CREATE TABLE IF NOT EXISTS user_cards (
         user_id INTEGER, card_id INTEGER,
@@ -355,9 +355,9 @@ def seed_lessons():
     c = conn.cursor()
     for category, data in LESSONS_DATA.items():
         for card in data["cards"]:
-            c.execute("SELECT id FROM cards WHERE category=? AND russian=?", (category, card[0]))
+            c.execute("SELECT id FROM cards WHERE category=? AND english=?", (category, card[0]))
             if not c.fetchone():
-                c.execute("INSERT INTO cards (category, russian, persian_pron, persian_meaning, example_ru, example_fa) VALUES (?,?,?,?,?,?)",
+                c.execute("INSERT INTO cards (category, english, persian_pron, persian_meaning, example_en, example_fa) VALUES (?,?,?,?,?,?)",
                           (category, card[0], card[1], card[2], card[3], card[4]))
     conn.commit()
     conn.close()
@@ -365,7 +365,7 @@ def seed_lessons():
 def get_cards_by_category(category):
     conn = sqlite3.connect(DB_PATH)
     c = conn.cursor()
-    c.execute("SELECT id, russian, persian_pron, persian_meaning, example_ru, example_fa FROM cards WHERE category=?", (category,))
+    c.execute("SELECT id, english, persian_pron, persian_meaning, example_en, example_fa FROM cards WHERE category=?", (category,))
     rows = c.fetchall()
     conn.close()
     return rows
@@ -373,7 +373,7 @@ def get_cards_by_category(category):
 def get_card(card_id):
     conn = sqlite3.connect(DB_PATH)
     c = conn.cursor()
-    c.execute("SELECT id, russian, persian_pron, persian_meaning, example_ru, example_fa FROM cards WHERE id=?", (card_id,))
+    c.execute("SELECT id, english, persian_pron, persian_meaning, example_en, example_fa FROM cards WHERE id=?", (card_id,))
     row = c.fetchone()
     conn.close()
     return row
@@ -382,7 +382,7 @@ def get_due_cards(user_id, limit=10):
     conn = sqlite3.connect(DB_PATH)
     c = conn.cursor()
     now = datetime.now().isoformat()
-    c.execute("""SELECT c.id, c.russian, c.persian_pron, c.persian_meaning, c.example_ru, c.example_fa
+    c.execute("""SELECT c.id, c.english, c.persian_pron, c.persian_meaning, c.example_en, c.example_fa
         FROM cards c INNER JOIN user_cards uc ON c.id = uc.card_id
         WHERE uc.user_id = ? AND uc.next_review <= ?
         ORDER BY uc.next_review ASC LIMIT ?""", (user_id, now, limit))
@@ -619,8 +619,8 @@ async def broadcast_update():
         except Exception:
             pass
 
-# ====================== TTS ======================
-async def tts_to_file(text, voice="ru-RU-SvetlanaNeural", rate="+0%"):
+# ====================== TTS (إنجليزي) ======================
+async def tts_to_file(text, voice="en-US-AriaNeural", rate="+0%"):
     if not TTS_ENABLED:
         return None
     try:
@@ -635,7 +635,7 @@ async def tts_to_file(text, voice="ru-RU-SvetlanaNeural", rate="+0%"):
         print(f"[tts] error: {e}")
         return None
 
-async def send_voice_message(message, text, voice="ru-RU-SvetlanaNeural"):
+async def send_voice_message(message, text, voice="en-US-AriaNeural"):
     path = await tts_to_file(text, voice=voice)
     if not path:
         return
@@ -653,7 +653,7 @@ async def send_voice_message(message, text, voice="ru-RU-SvetlanaNeural"):
             pass
 
 # ====================== ASR ======================
-async def transcribe_voice(voice, language="ru"):
+async def transcribe_voice(voice, language="en"):
     if not ASR_ENABLED or not groq_client:
         return None
     tmp = tempfile.NamedTemporaryFile(delete=False, suffix=".ogg")
@@ -705,10 +705,10 @@ async def ask_ai(user_id, user_text):
             continue
     return f"⚠️ همهٔ ارائه‌دهندگان در دسترس نیستند. آخرین خطا: {last_err}"
 
-# ====================== محاكاة الأدوار - التنسيق ======================
+# ====================== محاكاة الأدوار ======================
 def format_role_message(header, data):
     out = f"{header}\n\n"
-    out += f"🇷🇺 {data['russian']}\n"
+    out += f"🇬🇧 {data['english']}\n"
     out += f"🔊 {data['pronunciation_fa']}\n"
     out += f"📚 {data['translation_fa']}\n"
     if data.get("grammar_note"):
@@ -716,10 +716,10 @@ def format_role_message(header, data):
     return out
 
 def format_suggestions(suggestions):
-    out = "💡 پاسخ پیشنهادی (روی دکمه بزنید یا خودتان به روسی بنویسید):\n\n"
+    out = "💡 پاسخ پیشنهادی (روی دکمه بزنید یا خودتان به انگلیسی بنویسید):\n\n"
     for i, s in enumerate(suggestions, 1):
         out += f"{i}️⃣ {s['translation_fa']}\n"
-        out += f"   🇷🇺 {s['russian']}\n"
+        out += f"   🇬🇧 {s['english']}\n"
         out += f"   🔊 {s['pronunciation_fa']}\n\n"
     return out
 
@@ -732,7 +732,6 @@ def suggestions_keyboard(suggestions):
         buttons.append([InlineKeyboardButton(text=f"{i+1}. {label}", callback_data=f"rs:{i}")])
     return InlineKeyboardMarkup(inline_keyboard=buttons)
 
-# ====================== محاكاة الأدوار - LLM JSON ======================
 def extract_json(text):
     if not text:
         return None
@@ -760,7 +759,7 @@ def extract_json(text):
 def validate_role_data(data):
     if not isinstance(data, dict):
         return False
-    for k in ("russian", "pronunciation_fa", "translation_fa"):
+    for k in ("english", "pronunciation_fa", "translation_fa"):
         if k not in data or not isinstance(data[k], str) or not data[k].strip():
             return False
     if "suggestions" in data and data["suggestions"]:
@@ -769,7 +768,7 @@ def validate_role_data(data):
         else:
             valid = []
             for s in data["suggestions"]:
-                if isinstance(s, dict) and all(k in s and isinstance(s[k], str) and s[k].strip() for k in ("russian", "pronunciation_fa", "translation_fa")):
+                if isinstance(s, dict) and all(k in s and isinstance(s[k], str) and s[k].strip() for k in ("english", "pronunciation_fa", "translation_fa")):
                     valid.append(s)
             data["suggestions"] = valid[:3]
     else:
@@ -780,15 +779,15 @@ async def call_role_ai_json(scenario_system, history):
     json_prompt = (
         f"{scenario_system}\n\n"
         "CRITICAL RULES:\n"
-        "- Reply as the character ONLY in Russian (in 'russian' field).\n"
-        "- 'pronunciation_fa': Russian pronunciation written in PERSIAN letters (NOT Cyrillic, NOT Latin).\n"
+        "- Reply as the character ONLY in English (in 'english' field).\n"
+        "- 'pronunciation_fa': English pronunciation written in PERSIAN letters (NOT Latin).\n"
         "- 'translation_fa': Persian translation, pure Persian, avoid Arabic words.\n"
-        "- 'grammar_note': short Persian note about one grammar point in the Russian sentence (optional).\n"
-        "- 'suggestions': array of 3 realistic responses the Iranian trader can say next.\n"
-        "  Each: {'russian':'...','pronunciation_fa':'...','translation_fa':'...'}\n"
+        "- 'grammar_note': short Persian note about one grammar point in the English sentence (optional).\n"
+        "- 'suggestions': array of 3 realistic responses the Persian trader can say next.\n"
+        "  Each: {'english':'...','pronunciation_fa':'...','translation_fa':'...'}\n"
         "- Return ONLY valid JSON, no markdown, no explanation.\n\n"
         "Format:\n"
-        '{"russian":"...","pronunciation_fa":"...","translation_fa":"...","grammar_note":"...","suggestions":[{"russian":"...","pronunciation_fa":"...","translation_fa":"..."}, ...]}'
+        '{"english":"...","pronunciation_fa":"...","translation_fa":"...","grammar_note":"...","suggestions":[{"english":"...","pronunciation_fa":"...","translation_fa":"..."}, ...]}'
     )
     messages = [{"role": "system", "content": json_prompt}] + history[-10:]
     for prov in LLM_PROVIDERS:
@@ -806,7 +805,6 @@ async def call_role_ai_json(scenario_system, history):
             print(f"[role_json] {prov['name']} fail: {e}")
     return None
 
-# ====================== محاكاة الأدوار - التنفيذ ======================
 async def role_start(uid, scenario_id, message):
     if not is_pro(uid):
         await message.answer("🔒 این ویژگی فقط برای اشتراک Pro فعال است.\n💎 /pro")
@@ -817,20 +815,20 @@ async def role_start(uid, scenario_id, message):
     sc = ROLE_SCENARIOS[scenario_id]
     role_sessions[uid] = {
         "scenario": scenario_id,
-        "history": [{"role": "assistant", "content": sc["opening_ru"]}],
+        "history": [{"role": "assistant", "content": sc["opening_en"]}],
         "turns": 0,
         "user_msgs": [],
         "suggestions": sc["opening_suggestions"],
     }
     opening_data = {
-        "russian": sc["opening_ru"],
+        "english": sc["opening_en"],
         "pronunciation_fa": sc["opening_pron"],
         "translation_fa": sc["opening_fa"],
         "grammar_note": sc.get("grammar_note", ""),
     }
     text = format_role_message(f"🎭 {sc['name']} — نوبت ۱", opening_data)
     text += "\n" + format_suggestions(sc["opening_suggestions"])
-    text += "📌 روی دکمه بزنید یا به روسی بنویسید. /end برای بازخورد."
+    text += "📌 روی دکمه بزنید یا به انگلیسی بنویسید. /end برای بازخورد."
     kb = suggestions_keyboard(sc["opening_suggestions"])
     await message.answer(text, reply_markup=kb)
 
@@ -843,20 +841,20 @@ async def role_turn(uid, message, user_text=None, suggestion=None):
     if suggestion:
         await message.answer(
             f"👤 شما گفتید:\n"
-            f"🇷🇺 {suggestion['russian']}\n"
+            f"🇬🇧 {suggestion['english']}\n"
             f"🔊 {suggestion['pronunciation_fa']}\n"
             f"📚 {suggestion['translation_fa']}"
         )
-        user_text = suggestion["russian"]
+        user_text = suggestion["english"]
     else:
-        await message.answer(f"👤 شما گفتید:\n🇷🇺 {user_text}")
+        await message.answer(f"👤 شما گفتید:\n🇬🇧 {user_text}")
     session["history"].append({"role": "user", "content": user_text})
     session["user_msgs"].append(user_text)
     data = await call_role_ai_json(sc["system"], session["history"])
     if not data:
         await message.reply("⚠️ خطا در پاسخ مدل. دوباره تلاش کنید.")
         return
-    session["history"].append({"role": "assistant", "content": data["russian"]})
+    session["history"].append({"role": "assistant", "content": data["english"]})
     session["turns"] += 1
     session["suggestions"] = data.get("suggestions", [])
     turn_num = session["turns"] + 1
@@ -874,7 +872,7 @@ async def role_feedback(session):
     sc = ROLE_SCENARIOS[session["scenario"]]
     transcript = "\n".join([f"- {m}" for m in session["user_msgs"]])
     prompt = (
-        f"You are a Russian teacher. The student practiced the scenario «{sc['name']}». "
+        f"You are an English teacher. The student practiced the scenario «{sc['name']}». "
         f"Their answers:\n\n{transcript}\n\n"
         "Give short feedback in PERSIAN (pure Persian, avoid Arabic), max 6 lines:\n"
         "✅ نقاط قوت\n"
@@ -899,23 +897,23 @@ async def role_feedback(session):
 def make_quiz(category, num=3):
     conn = sqlite3.connect(DB_PATH)
     c = conn.cursor()
-    c.execute("SELECT id, russian, persian_meaning FROM cards WHERE category=?", (category,))
+    c.execute("SELECT id, english, persian_meaning FROM cards WHERE category=?", (category,))
     all_cards = c.fetchall()
     conn.close()
     if len(all_cards) < 4:
         return []
     questions = []
     sample = random.sample(all_cards, min(num, len(all_cards)))
-    for card_id, russian, meaning in sample:
+    for card_id, english, meaning in sample:
         wrong = [c[2] for c in all_cards if c[0] != card_id]
         wrong_sample = random.sample(wrong, min(3, len(wrong)))
         options = [meaning] + wrong_sample
         random.shuffle(options)
-        questions.append({"card_id": card_id, "question": russian, "correct": meaning, "options": options})
+        questions.append({"card_id": card_id, "question": english, "correct": meaning, "options": options})
     return questions
 
 async def show_card(send_func, uid, card_row, session):
-    card_id, russian, pron, meaning, ex_ru, ex_fa = card_row
+    card_id, english, pron, meaning, ex_en, ex_fa = card_row
     total = len(session["card_ids"])
     current = session["current"] + 1
     if session["category"] == "review":
@@ -924,10 +922,10 @@ async def show_card(send_func, uid, card_row, session):
         header = f"{LESSONS_DATA[session['category']]['name']} — {current}/{total}"
     text = (
         f"{header}\n\n"
-        f"🇷🇺 {russian}\n"
+        f"🇬🇧 {english}\n"
         f"🔊 {pron}\n"
         f"📚 {meaning}\n\n"
-        f"📝 مثال:\n{ex_ru}\n{ex_fa}\n\n"
+        f"📝 مثال:\n{ex_en}\n{ex_fa}\n\n"
         f"چقدر یاد گرفتی؟"
     )
     kb = InlineKeyboardMarkup(inline_keyboard=[
@@ -957,7 +955,7 @@ async def show_quiz_question(callback, uid, session):
     buttons = []
     for i, opt in enumerate(q["options"]):
         buttons.append([InlineKeyboardButton(text=f"{i+1}. {opt}", callback_data=f"q:{i}")])
-    text = f"📝 سؤال {idx}/{total}\n\nمعنی کلمهٔ زیر چیست؟\n\n🇷🇺 {q['question']}"
+    text = f"📝 سؤال {idx}/{total}\n\nمعنی کلمهٔ زیر چیست؟\n\n🇬🇧 {q['question']}"
     kb = InlineKeyboardMarkup(inline_keyboard=buttons)
     try:
         await callback.message.edit_text(text, reply_markup=kb)
@@ -993,9 +991,9 @@ async def placement_generate_question(step, previous_answers):
     level = PLACEMENT_LEVELS[min(step, len(PLACEMENT_LEVELS) - 1)]
     prev = "\n".join([f"Q{i+1}: {a}" for i, a in enumerate(previous_answers)]) or "none"
     prompt = (
-        f"You are a Russian language placement test designer. "
+        f"You are an English language placement test designer. "
         f"Generate ONE question in Persian (using ONLY Persian words, no Arabic) for level {level} "
-        f"that requires the user to answer in Russian. "
+        f"that requires the user to answer in English. "
         f"Previous answers: {prev}. "
         f"Return ONLY the question text, nothing else."
     )
@@ -1011,7 +1009,7 @@ async def placement_generate_question(step, previous_answers):
 
 async def placement_evaluate(answers):
     prompt = (
-        "You are a Russian language examiner. Based on the following answers, "
+        "You are an English language examiner. Based on the following answers, "
         "estimate the CEFR level (A1, A2, B1, B2) and give a short Persian (no Arabic words) explanation (3 lines).\n\n"
         + "\n".join([f"{i+1}. {a}" for i, a in enumerate(answers)])
         + "\n\nReturn: LEVEL: X\nEXPLANATION: ..."
@@ -1032,7 +1030,7 @@ async def placement_start(uid, message):
     placement_sessions[uid]["questions"].append(q)
     await message.answer(
         "📝 آزمون تعیین سطح — ۵ سؤال\n\n"
-        "به فارسی پاسخ دهید (ترجیحاً به روسی).\n\n"
+        "به فارسی پاسخ دهید (ترجیحاً به انگلیسی).\n\n"
         f"❓ سؤال ۱/۵:\n{q}\n\n"
         "برای لغو: /cancel"
     )
@@ -1059,7 +1057,7 @@ async def pronunciation_start(uid, message):
         return
     conn = sqlite3.connect(DB_PATH)
     c = conn.cursor()
-    c.execute("SELECT russian, persian_pron FROM cards ORDER BY RANDOM() LIMIT 1")
+    c.execute("SELECT english, persian_pron FROM cards ORDER BY RANDOM() LIMIT 1")
     row = c.fetchone()
     conn.close()
     if not row:
@@ -1068,8 +1066,8 @@ async def pronunciation_start(uid, message):
     word, pron = row
     pronunciation_sessions[uid] = {"word": word, "pron": pron}
     await message.answer(
-        f"🎤 کلمهٔ زیر را با صدای بلند به روسی بگویید:\n\n"
-        f"🇷🇺 {word}\n"
+        f"🎤 کلمهٔ زیر را با صدای بلند به انگلیسی بگویید:\n\n"
+        f"🇬🇧 {word}\n"
         f"🔊 {pron}\n\n"
         "سپس پیام صوتی خود را ارسال کنید."
     )
@@ -1079,7 +1077,7 @@ async def pronunciation_check(uid, message, voice):
     session = pronunciation_sessions.pop(uid, None)
     if not session:
         return
-    text = await transcribe_voice(voice, language="ru")
+    text = await transcribe_voice(voice, language="en")
     if not text:
         await message.answer("⚠️ نتوانستم صدا را بشنوم. دوباره تلاش کنید.")
         return
@@ -1202,14 +1200,13 @@ async def help_btn(message: Message):
         "📖 راهنمای ربات\n\n"
         "📚 دروس — ۸ دستهٔ تجاری با تلفظ فارسی و صوت\n"
         "🔁 مرور — مرور کارت‌ها با الگوریتم FSRS\n"
-        "👤 مساعد — سؤال تجاری یا کلمهٔ روسی\n"
+        "👤 مساعد — سؤال تجاری یا کلمهٔ انگلیسی\n"
         "🎭 نقش — تمرین مکالمه با راهنمای کامل (تلفظ + ترجمه + پاسخ پیشنهادی)\n"
         "📊 وضعیت — امتیاز و نشان‌ها\n"
         "🏆 مقام — جدول امتیازات\n"
         "📝 تعیین سطح — آزمون ۵ سؤالی\n"
         "🎤 تمرین تلفظ — ضبط صدا و مقایسه\n"
-        "💎 Pro — اطلاعات اشتراک و پرداخت\n\n"
-        "🌐 https://ble.ir/ZabaneRussiBot"
+        "💎 Pro — اطلاعات اشتراک و پرداخت"
     )
 
 @dp.message(F.text == "📊 وضعیت")
@@ -1319,9 +1316,9 @@ async def role_end_btn(message: Message):
 async def assistant_btn(message: Message):
     await message.answer(
         "👤 مساعد فعال است.\n\n"
-        "هر کلمه یا جملهٔ روسی بفرستید — ترجمه، تلفظ و توضیح.\n"
+        "هر کلمه یا جملهٔ انگلیسی بفرستید — ترجمه، تلفظ و توضیح.\n"
         "یا پیام صوتی بفرستید تا بشنوم و پاسخ دهم.\n\n"
-        "مثال: таможня"
+        "مثال: customs"
     )
 
 @dp.message(F.text == "📝 تعیین سطح")
@@ -1481,7 +1478,7 @@ async def handle_voice(message: Message):
     if uid in pronunciation_sessions:
         await pronunciation_check(uid, message, message.voice)
         return
-    text = await transcribe_voice(message.voice, language="ru")
+    text = await transcribe_voice(message.voice, language="en")
     if not text:
         await message.reply("⚠️ نتوانستم صدا را بشنوم. دوباره تلاش کنید.")
         return
