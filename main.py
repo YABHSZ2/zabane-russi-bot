@@ -323,6 +323,17 @@ def init_db():
     c.execute("CREATE TABLE IF NOT EXISTS users (user_id INTEGER PRIMARY KEY, trial_start TEXT, is_paid INTEGER DEFAULT 0)")
     c.execute("CREATE TABLE IF NOT EXISTS daily_usage (user_id INTEGER, day TEXT, count INTEGER DEFAULT 0, PRIMARY KEY (user_id, day))")
     c.execute("CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT)")
+
+    # --- ترحيل تلقائي: حذف cards/user_cards القديمة إن كانت بالأعمدة الروسية ---
+    c.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='cards'")
+    if c.fetchone():
+        c.execute("PRAGMA table_info(cards)")
+        cols = [row[1] for row in c.fetchall()]
+        if "english" not in cols:
+            c.execute("DROP TABLE IF EXISTS user_cards")
+            c.execute("DROP TABLE IF EXISTS cards")
+            print("[migration] dropped old cards + user_cards (Russian schema)")
+
     c.execute("""CREATE TABLE IF NOT EXISTS cards (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         category TEXT, english TEXT, persian_pron TEXT, persian_meaning TEXT,
@@ -336,8 +347,8 @@ def init_db():
         PRIMARY KEY (user_id, card_id)
     )""")
     c.execute("PRAGMA table_info(user_cards)")
-    cols = [row[1] for row in c.fetchall()]
-    if "fsrs_json" not in cols:
+    cols2 = [row[1] for row in c.fetchall()]
+    if "fsrs_json" not in cols2:
         c.execute("ALTER TABLE user_cards ADD COLUMN fsrs_json TEXT")
     c.execute("""CREATE TABLE IF NOT EXISTS user_stats (
         user_id INTEGER PRIMARY KEY,
